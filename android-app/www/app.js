@@ -731,8 +731,12 @@ async function openLogin() {
 
 function setStatus(msg, type) {
   const el = $('status');
-  el.textContent = msg || '';
-  el.className = 'status' + (type ? ' ' + type : '');
+  if (el) {
+    el.textContent = msg || '';
+    el.className = 'status' + (type ? ' ' + type : '');
+  }
+  // 状态卡片已移除：错误信息改用顶部轻提示，避免失败时用户看不到反馈
+  if (msg && type === 'error') showToast(msg, 4000);
 }
 
 function setCookieStatus(msg, type) {
@@ -750,8 +754,13 @@ function showChecking(msg) {
 }
 
 function setProgress(pct, text) {
-  $('progressBar').style.display = pct > 0 ? 'block' : 'none';
-  $('progressFill').style.width = pct + '%';
+  const bar = $('progressBar');
+  if (bar) {
+    bar.style.display = pct > 0 ? 'block' : 'none';
+    const fill = $('progressFill');
+    if (fill) fill.style.width = pct + '%';
+  }
+  // 进度文字仅做普通提示，不再依赖已移除的状态卡片；错误由 setStatus 走 toast
   if (text) setStatus(text, '');
 }
 
@@ -1062,7 +1071,6 @@ function switchMainModule(which) {
       p.classList.add('module-fade');
     }
   }
-  $('statusCard').style.display = which === 'mine' ? 'none' : '';
   const subtitle = $('headerSubtitle');
   if (subtitle) {
     subtitle.textContent = which === 'incoming'
