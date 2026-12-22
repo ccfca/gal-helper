@@ -8,11 +8,12 @@
   :root {
     --bg:#f5f6f8; --card:#ffffff; --line:#e5e7eb; --fg:#1f2329; --muted:#86909c;
     --accent:#1677ff; --accent-soft:#e8f3ff; --ok:#00b42a; --danger:#f53f3f;
+    --ease:cubic-bezier(.22,.61,.36,1); --anim-fast:.18s; --anim-base:.28s;
   }
   * { box-sizing:border-box; }
-  html, body { margin:0; padding:0; background:var(--bg); color:var(--fg); font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",Roboto,sans-serif; font-size:14px; line-height:1.6; }
-  button { padding:9px 14px; border:0; border-radius:8px; background:var(--accent); color:#fff; font-size:13px; font-weight:500; cursor:pointer; font-family:inherit; }
-  button:active { opacity:.85; }
+  html, body { margin:0; padding:0; background:var(--bg); color:var(--fg); font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",Roboto,sans-serif; font-size:14px; line-height:1.6; -webkit-tap-highlight-color:transparent; }
+  button { padding:9px 14px; border:0; border-radius:8px; background:var(--accent); color:#fff; font-size:13px; font-weight:500; cursor:pointer; font-family:inherit; transition:transform .12s var(--ease), opacity .12s, background .15s; }
+  button:active:not(:disabled) { opacity:.85; transform:scale(.97); }
   button:disabled { opacity:.6; cursor:default; }
   button.secondary { background:#f2f3f5; color:var(--fg); border:1px solid var(--line); }
   button.small { padding:5px 10px; font-size:12px; }
@@ -37,7 +38,10 @@
   header h1 { margin:0; font-size:17px; font-weight:600; }
   header p { margin:2px 0 0; color:var(--muted); font-size:12px; }
   main { padding:12px 12px calc(88px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:12px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; box-shadow:0 1px 2px rgba(0,0,0,.03); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; box-shadow:0 2px 10px rgba(0,0,0,.04); }
+  /* 主模块切换淡入 */
+  .module-fade { animation:moduleFade var(--anim-base) var(--ease) both; }
+  @keyframes moduleFade { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
   .title { font-size:13px; font-weight:600; margin-bottom:8px; color:var(--fg); }
   .row { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
   .hint { color:var(--muted); font-size:12px; margin:6px 0 0; }
@@ -56,11 +60,12 @@
   .group-title .count { margin-left:auto; font-size:11px; color:var(--muted); font-weight:400; }
   .group-body { padding:8px 0 0; }
   .group-body.collapsed { display:none; }
-  .result { border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:8px; background:#fff; }
+  .result { border:1px solid var(--line); border-radius:10px; padding:11px; margin-bottom:8px; background:#fff; animation:itemIn var(--anim-base) var(--ease) both; }
   .result a { color:var(--accent); text-decoration:none; font-weight:500; }
   .meta { color:var(--muted); font-size:12px; margin-top:2px; }
-  .result img { max-width:72px; max-height:96px; border-radius:4px; display:block; margin:6px 0; }
-  .actions { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+  .result img { max-width:72px; max-height:96px; border-radius:6px; display:block; margin:6px 0; }
+  .actions { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
+  @keyframes itemIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
 
   /* 搜索模块：首次进入搜索框居中 */
   .search-idle { min-height:calc(100vh - 250px); display:flex; align-items:center; justify-content:center; }
@@ -90,18 +95,26 @@
 
   /* 底部导航 */
   .bottom-nav { position:fixed; left:0; right:0; bottom:0; height:calc(58px + env(safe-area-inset-bottom)); padding-bottom:env(safe-area-inset-bottom); background:#fff; border-top:1px solid var(--line); display:flex; z-index:10; box-shadow:0 -2px 10px rgba(0,0,0,.04); }
-  .nav-item { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; color:var(--muted); font-size:11px; cursor:pointer; user-select:none; }
-  .nav-item .icon { font-size:20px; line-height:1; }
+  .nav-item { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; color:var(--muted); font-size:11px; cursor:pointer; user-select:none; transition:color .15s; }
+  .nav-item .icon { font-size:20px; line-height:1; transition:transform .2s var(--ease); }
+  .nav-item:active .icon { transform:scale(.85); }
   .nav-item.active { color:var(--accent); font-weight:500; }
+  .nav-item.active .icon { transform:translateY(-1px) scale(1.08); }
 
   /* 通用全屏页面（介绍 / galpic 列表 / 图片查看 / 收藏 / Cookie 管理） */
   .page-screen { position:fixed; inset:0; z-index:20; background:var(--bg); display:none; flex-direction:column; }
+  /* 进入：从右滑入；离开：向右滑出。JS 在 display 切换时加对应类 */
+  .page-screen.page-in { animation:pageSlideIn var(--anim-base) var(--ease) both; }
+  .page-screen.page-out { animation:pageSlideOut var(--anim-fast) ease-in both; }
+  @keyframes pageSlideIn { from { transform:translateX(100%); } to { transform:translateX(0); } }
+  @keyframes pageSlideOut { from { transform:translateX(0); } to { transform:translateX(100%); } }
   .page-header { padding:12px 16px; background:#fff; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; padding-top:calc(12px + env(safe-area-inset-top)); }
-  .page-back { background:#f2f3f5; color:var(--fg); border:1px solid var(--line); padding:6px 12px; font-size:13px; }
+  .page-back { background:#f2f3f5; color:var(--fg); border:1px solid var(--line); padding:6px 12px; font-size:13px; transition:background .15s; }
+  .page-back:active { background:#e5e7eb; }
   .page-title { font-size:16px; font-weight:600; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .page-content { flex:1; overflow:auto; padding:14px; padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
   .page-content img { max-width:100%; height:auto; display:block; margin:8px 0; border-radius:8px; }
-  .galpic-row { display:flex; align-items:center; gap:10px; padding:10px; background:#fff; border:1px solid var(--line); border-radius:8px; margin-bottom:8px; }
+  .galpic-row { display:flex; align-items:center; gap:10px; padding:10px; background:#fff; border:1px solid var(--line); border-radius:10px; margin-bottom:8px; animation:itemIn var(--anim-base) var(--ease) both; }
   .galpic-info { flex:1; min-width:0; }
   .galpic-name { font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ggb-row { align-items:flex-start; }
@@ -113,7 +126,15 @@
   .center-status .spinner { width:34px; height:34px; border:3px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; margin:0 auto 10px; }
 
   /* 顶部轻提示（复制成功等） */
-  .toast { position:fixed; top:calc(14px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:100; background:rgba(0,0,0,.82); color:#fff; padding:9px 18px; border-radius:20px; font-size:13px; box-shadow:0 2px 12px rgba(0,0,0,.2); white-space:nowrap; }
+  .toast { position:fixed; top:calc(14px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:100; background:rgba(0,0,0,.82); color:#fff; padding:9px 18px; border-radius:20px; font-size:13px; box-shadow:0 2px 12px rgba(0,0,0,.2); white-space:nowrap; animation:toastIn .22s var(--ease) both; }
+  @keyframes toastIn { from { opacity:0; transform:translate(-50%,-12px); } to { opacity:1; transform:translate(-50%,0); } }
+  .toast.toast-out { animation:toastOut .18s ease-in both; }
+  @keyframes toastOut { from { opacity:1; transform:translate(-50%,0); } to { opacity:0; transform:translate(-50%,-8px); } }
+
+  /* 尊重系统「减少动态效果」设置 */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+  }
 </style>
 </head>
 <body>
@@ -149,7 +170,7 @@
 <div id="appScreen" style="display:none;">
   <header>
     <h1>gal助手</h1>
-    <p>独立版 · 仅 2DFan 与 galpic</p>
+    <p id="headerSubtitle">2DFan · galpic · ggb 一站式资源助手</p>
   </header>
 
   <main>

@@ -764,13 +764,32 @@ function openPage(id) {
   // 层级随栈深度递增：后打开的页面必须盖在之前的全屏页（如收藏页）之上，
   // 否则从收藏页点介绍/GG 时新页面会被收藏页盖住，看起来像没反应。
   el.style.zIndex = String(21 + pageStack.length);
+  // 先清掉动画类并强制重排，确保再次打开同一页时滑入动画能重新触发
+  el.classList.remove('page-in', 'page-out');
+  void el.offsetWidth;
   el.style.display = 'flex';
+  el.classList.add('page-in');
 }
 function goBack() {
   const id = pageStack.pop();
   if (id && $(id)) {
-    $(id).style.display = 'none';
-    $(id).style.zIndex = '';
+    const el = $(id);
+    el.classList.remove('page-in', 'page-out');
+    void el.offsetWidth;
+    el.classList.add('page-out');
+    let done = false;
+    const onEnd = (e) => { if (e.target === el) finish(); };
+    const finish = () => {
+      if (done) return;
+      done = true;
+      el.removeEventListener('animationend', onEnd);
+      el.classList.remove('page-out');
+      el.style.display = 'none';
+      el.style.zIndex = '';
+    };
+    el.addEventListener('animationend', onEnd);
+    // 兜底：动画被减少动画设置禁用或被打断时，仍要隐藏页面
+    setTimeout(finish, 260);
   }
 }
 
@@ -798,19 +817,30 @@ function hideCenterStatus() {
 
 // 顶部轻提示：显示指定毫秒后自动消失；ms 传 0 表示常驻，需手动 hideToast
 let toastTimer = null;
+let toastOutTimer = null;
 function showToast(msg, ms) {
   const el = $('toast');
   if (!el) return;
+  if (toastOutTimer) { clearTimeout(toastOutTimer); toastOutTimer = null; }
+  el.classList.remove('toast-out');
+  void el.offsetWidth;
   el.textContent = msg || '';
   el.style.display = 'block';
   if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
   if (ms === 0) return;
-  toastTimer = setTimeout(() => { el.style.display = 'none'; }, ms > 0 ? ms : 3000);
+  toastTimer = setTimeout(() => { hideToast(); }, ms > 0 ? ms : 3000);
 }
 function hideToast() {
   if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
   const el = $('toast');
-  if (el) el.style.display = 'none';
+  if (!el || el.style.display === 'none') return;
+  el.classList.add('toast-out');
+  if (toastOutTimer) { clearTimeout(toastOutTimer); toastOutTimer = null; }
+  toastOutTimer = setTimeout(() => {
+    el.style.display = 'none';
+    el.classList.remove('toast-out');
+    toastOutTimer = null;
+  }, 180);
 }
 
 // 介绍页是否有实质内容（排除仅有标题链接的空壳）
@@ -1021,10 +1051,26 @@ function switchMainModule(which) {
   $('navIncoming').classList.toggle('active', which === 'incoming');
   $('navSearch').classList.toggle('active', which === 'search');
   $('navMine').classList.toggle('active', which === 'mine');
-  $('incomingPanel').style.display = which === 'incoming' ? '' : 'none';
-  $('searchPanel').style.display = which === 'search' ? '' : 'none';
-  $('minePanel').style.display = which === 'mine' ? '' : 'none';
+  const panels = { incoming: $('incomingPanel'), search: $('searchPanel'), mine: $('minePanel') };
+  for (const key of Object.keys(panels)) {
+    const p = panels[key];
+    const visible = key === which;
+    p.style.display = visible ? '' : 'none';
+    if (visible) {
+      p.classList.remove('module-fade');
+      void p.offsetWidth;
+      p.classList.add('module-fade');
+    }
+  }
   $('statusCard').style.display = which === 'mine' ? 'none' : '';
+  const subtitle = $('headerSubtitle');
+  if (subtitle) {
+    subtitle.textContent = which === 'incoming'
+      ? '2DFan · galpic · ggb 一站式资源助手'
+      : which === 'search'
+        ? '可切换 2DFan / ggb 来源搜索'
+        : '收藏、Cookie 与图片设置';
+  }
   // 清除上一模块遗留的状态文字（如「本月新作：X 条」），避免搜索模块下方出现无关提示
   if (which !== 'incoming') setStatus('', '');
 }
