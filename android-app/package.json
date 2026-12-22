@@ -1,0 +1,11 @@
+{
+  "name": "gal助手",
+  "version": "1.2.0",
+  "private": true,
+  "description": "gal助手 - 2DFan / ggb 资源抓取 Android 应用",
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/android": "^8.7.1"
+  }
+}

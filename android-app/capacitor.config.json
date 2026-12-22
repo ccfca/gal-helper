@@ -1,0 +1,13 @@
+{
+  "appId": "com.workbuddy.dfanscraper",
+  "appName": "gal助手",
+  "webDir": "www",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>gal助手</title>
+<style>
+  :root {
+    --bg:#f5f6f8; --card:#ffffff; --line:#e5e7eb; --fg:#1f2329; --muted:#86909c;
+    --accent:#1677ff; --accent-soft:#e8f3ff; --ok:#00b42a; --danger:#f53f3f;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; padding:0; background:var(--bg); color:var(--fg); font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",Roboto,sans-serif; font-size:14px; line-height:1.6; }
+  button { padding:9px 14px; border:0; border-radius:8px; background:var(--accent); color:#fff; font-size:13px; font-weight:500; cursor:pointer; font-family:inherit; }
+  button:active { opacity:.85; }
+  button:disabled { opacity:.6; cursor:default; }
+  button.secondary { background:#f2f3f5; color:var(--fg); border:1px solid var(--line); }
+  button.small { padding:5px 10px; font-size:12px; }
+  input[type=text], select { width:100%; background:#fff; border:1px solid var(--line); border-radius:8px; color:var(--fg); padding:10px 12px; font-size:14px; outline:none; font-family:inherit; }
+  input[type=text]:focus, select:focus { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft); }
+  input[type=checkbox] { accent-color:var(--accent); }
+
+  /* 启动检测页 */
+  .checking-screen { min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:var(--bg); }
+  .checking-spinner { width:38px; height:38px; border:3px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .checking-text { color:var(--muted); font-size:14px; }
+
+  /* 全屏 Cookie 验证页 */
+  .auth-screen { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; background:var(--bg); }
+  .auth-screen .card { width:100%; max-width:440px; }
+  .auth-logo { text-align:center; font-size:20px; font-weight:600; margin-bottom:2px; color:var(--fg); }
+  .auth-sub { text-align:center; color:var(--muted); font-size:12px; margin:0 0 14px; }
+
+  /* 主应用 */
+  header { padding:calc(28px + env(safe-area-inset-top)) 16px 14px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:17px; font-weight:600; }
+  header p { margin:2px 0 0; color:var(--muted); font-size:12px; }
+  main { padding:12px 12px calc(88px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; box-shadow:0 1px 2px rgba(0,0,0,.03); }
+  .title { font-size:13px; font-weight:600; margin-bottom:8px; color:var(--fg); }
+  .row { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+  .hint { color:var(--muted); font-size:12px; margin:6px 0 0; }
+  .status { min-height:20px; font-size:12px; color:var(--muted); }
+  .status.ok { color:var(--ok); }
+  .status.error { color:var(--danger); }
+  .bar { height:4px; background:#f2f3f5; border-radius:2px; overflow:hidden; display:none; margin:6px 0; }
+  .bar > div { height:100%; width:0; background:var(--accent); transition:width .15s; }
+
+  .ym-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .ym-row select { flex:1; min-width:0; }
+  .group-title { cursor:pointer; user-select:none; padding:8px 10px; margin-top:8px; background:#f7f8fa; border:1px solid var(--line); border-radius:8px; font-weight:600; color:var(--fg); display:flex; align-items:center; gap:6px; }
+  .group-title:first-child { margin-top:0; }
+  .group-title .arrow { display:inline-block; font-size:10px; color:var(--accent); transition:transform .15s; }
+  .group-title.collapsed .arrow { transform:rotate(-90deg); }
+  .group-title .count { margin-left:auto; font-size:11px; color:var(--muted); font-weight:400; }
+  .group-body { padding:8px 0 0; }
+  .group-body.collapsed { display:none; }
+  .result { border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:8px; background:#fff; }
+  .result a { color:var(--accent); text-decoration:none; font-weight:500; }
+  .meta { color:var(--muted); font-size:12px; margin-top:2px; }
+  .result img { max-width:72px; max-height:96px; border-radius:4px; display:block; margin:6px 0; }
+  .actions { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+
+  /* 搜索模块：首次进入搜索框居中 */
+  .search-idle { min-height:calc(100vh - 250px); display:flex; align-items:center; justify-content:center; }
+  .search-idle-box { width:100%; display:flex; gap:8px; }
+  .search-idle-box input, .search-toolbar input { flex:1; min-width:0; }
+  .search-idle-box select, .search-toolbar select { flex:0 0 auto; width:auto; min-width:78px; padding:10px 6px; }
+
+  /* 我的模块：行布局 */
+  .mine-card { padding:0; overflow:hidden; }
+  .mine-row { display:flex; align-items:center; gap:10px; padding:15px 16px; border-bottom:1px solid var(--line); cursor:pointer; user-select:none; }
+  .mine-row:last-child { border-bottom:0; }
+  .mine-row:active { background:#f7f8fa; }
+  .mine-icon { font-size:18px; }
+  .mine-label { flex:1; font-size:14px; }
+  .mine-arrow { color:var(--muted); font-size:18px; }
+
+  /* 开关 */
+  .switch { position:relative; display:inline-block; width:46px; height:26px; flex:0 0 auto; }
+  .switch input { opacity:0; width:0; height:0; }
+  .switch .slider { position:absolute; inset:0; background:#d9dde3; border-radius:13px; transition:background .18s; }
+  .switch .slider::before { content:''; position:absolute; width:20px; height:20px; left:3px; top:3px; background:#fff; border-radius:50%; box-shadow:0 1px 2px rgba(0,0,0,.18); transition:transform .18s; }
+  .switch input:checked + .slider { background:var(--accent); }
+  .switch input:checked + .slider::before { transform:translateX(20px); }
+  .switch-row { display:flex; align-items:center; gap:10px; padding:4px 0; }
+  .switch-row .mine-label { font-size:14px; }
+  .pager { display:flex; align-items:center; justify-content:center; gap:8px; margin-top:12px; }
+
+  /* 底部导航 */
+  .bottom-nav { position:fixed; left:0; right:0; bottom:0; height:calc(58px + env(safe-area-inset-bottom)); padding-bottom:env(safe-area-inset-bottom); background:#fff; border-top:1px solid var(--line); display:flex; z-index:10; box-shadow:0 -2px 10px rgba(0,0,0,.04); }
+  .nav-item { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; color:var(--muted); font-size:11px; cursor:pointer; user-select:none; }
+  .nav-item .icon { font-size:20px; line-height:1; }
+  .nav-item.active { color:var(--accent); font-weight:500; }
+
+  /* 通用全屏页面（介绍 / galpic 列表 / 图片查看 / 收藏 / Cookie 管理） */
+  .page-screen { position:fixed; inset:0; z-index:20; background:var(--bg); display:none; flex-direction:column; }
+  .page-header { padding:12px 16px; background:#fff; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; padding-top:calc(12px + env(safe-area-inset-top)); }
+  .page-back { background:#f2f3f5; color:var(--fg); border:1px solid var(--line); padding:6px 12px; font-size:13px; }
+  .page-title { font-size:16px; font-weight:600; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .page-content { flex:1; overflow:auto; padding:14px; padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
+  .page-content img { max-width:100%; height:auto; display:block; margin:8px 0; border-radius:8px; }
+  .galpic-row { display:flex; align-items:center; gap:10px; padding:10px; background:#fff; border:1px solid var(--line); border-radius:8px; margin-bottom:8px; }
+  .galpic-info { flex:1; min-width:0; }
+  .galpic-name { font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ggb-row { align-items:flex-start; }
+  .ggb-name { white-space:normal; word-break:break-word; line-height:1.35; }
+
+  /* GG 搜索居中状态：搜索中 / 无结果 显示在当前页面中间，不跳转 */
+  .center-status { position:fixed; inset:0; z-index:30; background:rgba(255,255,255,.94); display:none; align-items:center; justify-content:center; }
+  .center-status-box { text-align:center; color:var(--muted); font-size:14px; }
+  .center-status .spinner { width:34px; height:34px; border:3px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; margin:0 auto 10px; }
+
+  /* 顶部轻提示（复制成功等） */
+  .toast { position:fixed; top:calc(14px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:100; background:rgba(0,0,0,.82); color:#fff; padding:9px 18px; border-radius:20px; font-size:13px; box-shadow:0 2px 12px rgba(0,0,0,.2); white-space:nowrap; }
+</style>
+</head>
+<body>
+
+<div id="checkingScreen" class="checking-screen">
+  <div class="checking-spinner"></div>
+  <div class="checking-text" id="checkingText">正在检测中...</div>
+</div>
+
+<div id="authScreen" class="auth-screen" style="display:none;">
+  <div id="cookieCard" class="card">
+    <div class="auth-logo">gal助手</div>
+    <p class="auth-sub">请先设置有效的 Cookie</p>
+    <div class="title">Cookie（用于查看隐藏内容）</div>
+    <div class="row" style="flex-wrap:wrap;">
+      <button class="small" id="loginBtn">🔐 登录 2DFan 获取 Cookie</button>
+      <button class="small secondary" id="readCookieBtn">手动获取</button>
+    </div>
+    <p class="hint" style="margin:2px 0 10px;">点「登录 2DFan」在应用内打开站点并登录，完成后点「完成登录」自动获取；也可登录后点「手动获取」。或在下方直接填写。</p>
+    <details open>
+      <summary class="hint" style="cursor:pointer;">手动填写 / 查看 Cookie</summary>
+      <div class="row" style="margin-top:10px;"><input type="text" id="cookieSession" placeholder="session 值（_project_hgc_session）"></div>
+      <div class="row"><input type="text" id="cookieRemember" placeholder="remember 值（remember_me_token）"></div>
+      <div class="row">
+        <button class="small" id="saveCookieBtn">保存</button>
+        <button class="small secondary" id="verifyCookieBtn">验证并进入</button>
+      </div>
+    </details>
+    <div class="status" id="cookieStatus">未登录</div>
+  </div>
+</div>
+
+<div id="appScreen" style="display:none;">
+  <header>
+    <h1>gal助手</h1>
+    <p>独立版 · 仅 2DFan 与 galpic</p>
+  </header>
+
+  <main>
+    <section id="incomingPanel">
+      <div class="card">
+        <div class="title">年月筛选</div>
+        <div class="ym-row">
+          <select id="incYear"></select>
+          <span class="hint" style="margin:0;">年</span>
+          <select id="incMonth"></select>
+          <span class="hint" style="margin:0;">月</span>
+          <button id="incFetchBtn">抓取</button>
+        </div>
+        <label class="hint" style="display:block;margin-top:10px;"><input type="checkbox" id="excludeSanyao" checked> 排除三无</label>
+        <p class="hint" id="incUrlHint" style="margin:6px 0 0;word-break:break-all;"></p>
+        <div style="margin-top:10px;">
+          <div class="group-title" data-group="incResults"><span class="arrow">▼</span> 本月新作<span class="count" id="incCount">0 条</span></div>
+          <div class="group-body" id="incResults"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="searchPanel" style="display:none;">
+      <div id="searchIdle" class="search-idle">
+        <div class="search-idle-box">
+          <select id="searchSource" class="search-source" aria-label="搜索来源">
+            <option value="2dfan">2DFan</option>
+            <option value="ggb">ggb</option>
+          </select>
+          <input type="text" id="searchKeyword" placeholder="搜索 2DFan 游戏名">
+          <button id="searchBtn">搜索</button>
+        </div>
+      </div>
+      <div id="searchActive" style="display:none;">
+        <div class="card" style="padding:10px;">
+          <div class="row search-toolbar" style="margin-bottom:0;">
+            <select id="searchSourceTop" class="search-source" aria-label="搜索来源">
+              <option value="2dfan">2DFan</option>
+              <option value="ggb">ggb</option>
+            </select>
+            <input type="text" id="searchKeywordTop" placeholder="搜索 2DFan 游戏名">
+            <button id="searchBtnTop">搜索</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="title" style="margin-bottom:0;">2DFan 搜索结果<span class="count" id="searchCount" style="margin-left:8px;font-size:11px;color:var(--muted);font-weight:400;">0 条</span></div>
+          <div id="searchResults" class="group-body"></div>
+          <div class="pager" id="searchPager"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="minePanel" style="display:none;">
+      <div class="card mine-card">
+        <div class="mine-row" id="mineFavorites"><span class="mine-icon">⭐</span><span class="mine-label">收藏</span><span class="mine-arrow">›</span></div>
+        <div class="mine-row" id="mineCookie"><span class="mine-icon">🍪</span><span class="mine-label">Cookie 管理</span><span class="mine-arrow">›</span></div>
+        <div class="mine-row" id="mineImage"><span class="mine-icon">🖼️</span><span class="mine-label">图片管理</span><span class="mine-arrow">›</span></div>
+      </div>
+    </section>
+
+    <div class="card" id="statusCard">
+      <div class="status" id="status"></div>
+      <div class="bar" id="progressBar"><div id="progressFill"></div></div>
+    </div>
+  </main>
+
+  <nav class="bottom-nav">
+    <div class="nav-item active" id="navIncoming"><span class="icon">📅</span><span>本月新作</span></div>
+    <div class="nav-item" id="navSearch"><span class="icon">🔍</span><span>搜索</span></div>
+    <div class="nav-item" id="navMine"><span class="icon">👤</span><span>我的</span></div>
+  </nav>
+</div>
+
+<!-- 介绍页详情 -->
+<div id="detailScreen" class="page-screen">
+  <div class="page-header">
+    <button class="page-back" id="detailBackBtn">‹ 返回</button>
+    <div class="page-title" id="detailTitle">介绍页</div>
+  </div>
+  <div class="page-content" id="detailContent"></div>
+</div>
+
+<!-- ggb 下载资源搜索列表 -->
+<div id="ggbSearchScreen" class="page-screen">
+  <div class="page-header">
+    <button class="page-back" id="ggbSearchBackBtn">‹ 返回</button>
+    <div class="page-title" id="ggbSearchTitle">ggb 搜索</div>
+  </div>
+  <div class="page-content" id="ggbSearchContent"></div>
+</div>
+
+<!-- galpic 搜索列表 -->
+<div id="galpicListScreen" class="page-screen">
+  <div class="page-header">
+    <button class="page-back" id="galpicListBackBtn">‹ 返回</button>
+    <div class="page-title" id="galpicListTitle">galpic 搜索</div>
+  </div>
+  <div class="page-content" id="galpicListContent"></div>
+</div>
+
+<!-- galpic 图片查看 -->
+<div id="galpicViewScreen" class="page-screen">
+  <div class="page-header">
+    <button class="page-back" id="galpicViewBackBtn">‹ 返回</button>
+    <div class="page-title" id="galpicViewTitle">图片查看</div>
+  </div>
+  <div class="page-content" id="galpicViewContent"></div>
+</div>
+
+<!-- 我的收藏 -->
+<div id="favoritesScreen" class="page-screen">
+  <div class="page-header">
+    <button class="page-back" id="favoritesBackBtn">‹ 返回</button>
+    <div class="page-title">我的收藏</div>
+  </div>
+  <div class="page-content">
+    <div class="card">
+      <div class="title">排序</div>
+      <div class="row" style="margin-bottom:0;">
+        <select id="favOrder">
+          <option value="recent">最近收藏</option>
+          <option value="oldest">最早收藏</option>
+        </select>
+      </div>
+    </div>
+    <div class="card">
+      <div id="favResults"></div>
+      <div class="pager" id="favPager"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Cookie 管理（原设置内容） -->
+<div id="cookieManageScreen" class="page-screen">
+  <div class="page-header">
+    <button class="page-back" id="cookieManageBackBtn">‹ 返回</button>
+    <div class="page-title">Cookie 管理</div>
+  </div>
+  <div class="page-content">
+    <div id="cookieManageSlot"></div>
+    <div class="card">
+      <div class="title">ggb 访问检测</div>
+      <p class="hint" style="margin:0 0 10px;">检测当前网络能否访问 ggb.dlgal.com；下载搜索依赖该站点。</p>
+      <div class="row" style="flex-wrap:wrap;margin-bottom:0;">
+        <button class="small" id="ggbCheckBtn">检测 ggb 访问</button>
+        <button class="small secondary" id="ggbOpenBtn">打开 ggb 网站</button>
+      </div>
+      <div class="status" id="ggbCheckStatus" style="margin-top:8px;white-space:pre-line;">尚未检测</div>
+    </div>
+  </div>
+</div>
+
+<!-- 图片管理 -->
+<div id="imageManageScreen" class="page-screen">
+  <div class="page-header">
+    <button class="page-back" id="imageManageBackBtn">‹ 返回</button>
+    <div class="page-title">图片管理</div>
+  </div>
+  <div class="page-content">
+    <div class="card">
+      <div class="switch-row">
+        <span class="mine-label">无图模式</span>
+        <label class="switch">
+          <input type="checkbox" id="noImageToggle">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="hint">开启后不显示封面与 GG 按钮</div>
+    </div>
+  </div>
+</div>
+
+<!-- GG 搜索居中状态 -->
+<div id="centerStatus" class="center-status" style="display:none;">
+  <div class="center-status-box">
+    <div class="spinner" id="centerSpinner"></div>
+    <div id="centerStatusText">正在搜索中...</div>
+  </div>
+</div>
+
+<!-- 顶部轻提示 -->
+<div id="toast" class="toast" style="display:none;"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
