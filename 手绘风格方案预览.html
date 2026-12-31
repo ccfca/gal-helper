@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gal助手 · 手绘彩色风格方案</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --ink: #2b2a28;
+    --hand: "Kaiti SC", "STKaiti", "KaiTi", "Segoe Print", "Comic Sans MS", cursive;
+    --body: "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  body {
+    margin: 0; padding: 28px 20px 60px;
+    font-family: var(--body); color: var(--ink);
+    background: #f3efe6;
+    background-image: radial-gradient(#d8d0c0 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+  h1 { font-family: var(--hand); font-size: 30px; font-weight: 700; margin: 0 0 6px; letter-spacing: 1px; }
+  .lead { font-size: 14px; color: #6b655a; margin: 0 0 26px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; max-width: 1440px; }
+  .proposal {
+    background: #fffdf8; border: 2px solid var(--ink); border-radius: 18px 6px 20px 8px / 8px 20px 6px 18px;
+    padding: 18px 16px 20px; box-shadow: 5px 5px 0 rgba(43,42,40,.12);
+  }
+  .p-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .p-name { font-family: var(--hand); font-size: 21px; font-weight: 700; }
+  .p-tag { font-family: var(--hand); font-size: 12px; padding: 3px 9px; border: 1.5px solid var(--ink); border-radius: 12px 4px 12px 4px; transform: rotate(-2deg); }
+  .p-desc { font-size: 12px; color: #6b655a; margin: 0 0 12px; line-height: 1.6; }
+  .swatches { display: flex; gap: 7px; margin-bottom: 14px; }
+  .sw { width: 24px; height: 24px; border: 2px solid var(--ink); border-radius: 50% 40% 55% 45%; }
+
+  .phone {
+    width: 100%; max-width: 290px; margin: 0 auto 14px; min-height: 430px;
+    border: 3px solid var(--ink); border-radius: 24px 22px 26px 20px / 22px 26px 20px 24px;
+    overflow: hidden; display: flex; flex-direction: column; position: relative;
+  }
+  .tabs { display: flex; gap: 6px; justify-content: center; margin-bottom: 12px; }
+  .tab {
+    font-family: var(--hand); font-size: 12px; padding: 5px 11px; cursor: pointer;
+    border: 2px solid var(--ink); border-radius: 14px 4px 14px 4px; background: #fff; color: var(--ink);
+    transition: transform .12s;
+  }
+  .tab:hover { transform: translateY(-2px) rotate(-1deg); }
+  .tab.on { background: #ffe066; transform: rotate(-1.5deg); }
+  .screen { display: none; flex: 1; flex-direction: column; }
+  .screen.on { display: flex; }
+  .hd { padding: 12px 12px 10px; display: flex; align-items: center; gap: 8px; }
+  .hd-title { font-family: var(--hand); font-size: 18px; font-weight: 700; flex: 1; }
+  .hd-sub { font-size: 10px; opacity: .75; margin-top: 2px; }
+  .bd { flex: 1; padding: 10px 12px; overflow: hidden; }
+  .nav { display: flex; border-top: 2px solid var(--ink); padding: 7px 4px; }
+  .nav div { flex: 1; text-align: center; font-family: var(--hand); font-size: 11px; padding: 4px 0; }
+  .nav div.on { font-weight: 700; }
+  .card { padding: 10px 11px; margin-bottom: 9px; position: relative; }
+  .card-title { font-family: var(--hand); font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  .card-meta { font-size: 10px; opacity: .7; margin-bottom: 8px; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    font-family: var(--hand); font-size: 12px; font-weight: 700; cursor: pointer;
+    padding: 6px 11px; border: 2px solid var(--ink); color: var(--ink);
+    transition: transform .1s ease, box-shadow .1s ease;
+    user-select: none;
+  }
+  .btn:active { transform: translate(2px, 2px) scale(.97); }
+  .field { border: 2px solid var(--ink); padding: 7px 9px; font-size: 11px; display: flex; align-items: center; gap: 6px; }
+  .field span { opacity: .6; }
+  .doodle { display: block; width: 100%; height: 12px; margin: 2px 0 8px; }
+
+  /* A 蜡笔涂鸦本 */
+  .a .phone { background: #fff8e7; background-image: repeating-linear-gradient(0deg, transparent 0 23px, #f0e4c8 23px 24px); }
+  .a .hd { background: #ffd6a5; border-bottom: 2.5px dashed var(--ink); }
+  .a .card { background: #fffdf5; border: 2.5px solid var(--ink); border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; transform: rotate(-.5deg); }
+  .a .card:nth-child(2) { transform: rotate(.6deg); }
+  .a .btn { border-radius: 240px 14px 210px 16px / 16px 210px 14px 240px; transform: rotate(-1deg); }
+  .a .btn:nth-child(2) { transform: rotate(1.2deg); }
+  .a .btn:nth-child(3) { transform: rotate(-.6deg); }
+  .a .b1 { background: #ff9f9f; } .a .b2 { background: #9ad9ff; } .a .b3 { background: #c8f0a8; }
+  .a .field { background: #fff; border-radius: 200px 12px 190px 12px / 12px 190px 12px 200px; }
+  .a .nav { background: #ffe8c2; } .a .nav div.on { background: #ff9f9f; border-radius: 14px 4px 14px 4px; }
+
+  /* B 水彩手账 */
+  .b .phone { background: #fffdfb; }
+  .b .hd { background: #fce4ec; border-bottom: 1.5px solid #d8b8c4; }
+  .b .card { background: #fff; border: 1.5px solid #b9a6ad; border-radius: 14px 10px 16px 12px; box-shadow: 2px 3px 0 rgba(180,150,165,.18); }
+  .b .card::before { content: ""; position: absolute; top: -6px; right: 18px; width: 42px; height: 13px; background: rgba(255,214,130,.65); border: 1px solid rgba(150,120,90,.3); transform: rotate(-6deg); }
+  .b .btn { border: 1.5px solid #8d7d84; border-radius: 18px 14px 16px 12px; }
+  .b .b1 { background: #ffd1dc; } .b .b2 { background: #c7ebd8; } .b .b3 { background: #dcd3f5; }
+  .b .field { background: #fffaf6; border: 1.5px solid #b9a6ad; border-radius: 14px; }
+  .b .nav { background: #fdf2f6; border-top-color: #d8b8c4; } .b .nav div.on { color: #c25b7b; text-decoration: underline wavy #e59ab4; }
+
+  /* C 马克笔漫画 */
+  .c .phone { background: #fff; }
+  .c .hd { background: #ffe14d; border-bottom: 3px solid var(--ink); }
+  .c .card { background: #fff; border: 3px solid var(--ink); border-radius: 10px; box-shadow: 4px 4px 0 var(--ink); }
+  .c .btn { box-shadow: 3px 3px 0 var(--ink); border-radius: 6px; }
+  .c .btn:active { box-shadow: 0 0 0 var(--ink); }
+  .c .b1 { background: #ff6b8b; color: #fff; } .c .b2 { background: #4ecdc4; } .c .b3 { background: #ffd93d; }
+  .c .field { background: #f4f4f4; border: 3px solid var(--ink); border-radius: 6px; }
+  .c .nav { background: #ffe14d; } .c .nav div.on { background: #fff; border: 2px solid var(--ink); border-radius: 6px; }
+
+  /* D 彩铅便签墙 */
+  .d .phone { background: #f7f5f0; background-image: radial-gradient(#d9d4c8 .8px, transparent .8px); background-size: 14px 14px; }
+  .d .hd { background: #fff; border-bottom: 2px dashed #9a9387; }
+  .d .card { border: 1.5px dashed #8d867b; border-radius: 4px; padding: 11px 12px; }
+  .d .c-y { background: #fff4b8; } .d .c-p { background: #ffd9e2; } .d .c-b { background: #d3ecff; }
+  .d .btn { border: 1.5px solid var(--ink); border-radius: 4px; background: #fff; }
+  .d .b1 { background: #ffd166; } .d .b2 { background: #a8dadc; } .d .b3 { background: #f7a8b8; }
+  .d .field { background: #fff; border: 1.5px dashed #8d867b; border-radius: 4px; }
+  .d .nav { background: #fff; border-top: 2px dashed #9a9387; } .d .nav div.on { border-bottom: 3px solid #ff9f1c; }
+
+  .fav-btn { font-family: var(--hand); font-size: 12px; font-weight: 700; padding: 5px 10px; cursor: pointer; border: 2px solid var(--ink); }
+  .fav-btn.faved { background: #ff6b6b; color: #fff; }
+  .notes { max-width: 1440px; margin-top: 30px; background: #fffdf8; border: 2px solid var(--ink); border-radius: 14px 6px 16px 8px; padding: 18px 22px; }
+  .notes h2 { font-family: var(--hand); margin: 0 0 12px; font-size: 20px; }
+  .notes ul { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.9; }
+</style>
+</head>
+<body>
+<h1>gal助手 · 手绘彩色风格方案</h1>
+<p class="lead">四套不同气质的手绘方向，点手机下方的「首页 / 搜索 / 介绍页」可切换预览，按钮和收藏按钮都能点着试手感。</p>
+
+<div class="grid">
+
+  <!-- A -->
+  <div class="proposal a">
+    <div class="p-head"><span class="p-name">A · 蜡笔涂鸦本</span><span class="p-tag">温暖童趣</span></div>
+    <p class="p-desc">米黄横格纸底 + 蜡笔粗描边 + 不规则手绘圆角，按钮像彩色蜡笔涂块，微微歪斜更有手作感。</p>
+    <div class="swatches"><span class="sw" style="background:#fff8e7"></span><span class="sw" style="background:#ff9f9f"></span><span class="sw" style="background:#9ad9ff"></span><span class="sw" style="background:#c8f0a8"></span><span class="sw" style="background:#ffd6a5"></span></div>
+    <div class="tabs"><button class="tab on" data-t="0">首页</button><button class="tab" data-t="1">搜索</button><button class="tab" data-t="2">介绍页</button></div>
+    <div class="phone">
+      <div class="screen on">
+        <div class="hd"><div><div class="hd-title">gal助手</div><div class="hd-sub">2DFan · galpic · ggb 一站式</div></div></div>
+        <div class="bd">
+          <svg class="doodle" viewBox="0 0 240 12"><path d="M2 8 Q30 2 60 8 T120 7 T180 8 T238 6" fill="none" stroke="#ff9f9f" stroke-width="3" stroke-linecap="round"/></svg>
+          <div class="card"><div class="card-title">2026 年 12 月新作</div><div class="card-meta">共 18 条 · 已排除三无</div><div class="row"><button class="btn b1">抓取</button><button class="btn b2">筛选</button></div></div>
+          <div class="card"><div class="card-title">魔法少女的约定</div><div class="card-meta">品牌：星尘社 · 12月24日</div><div class="row"><button class="btn b1">介绍</button><button class="btn b2">GG</button><button class="btn b3">下载</button></div></div>
+          <div class="card"><div class="card-title">夏日的风铃</div><div class="card-meta">品牌：青空 · 12月28日</div><div class="row"><button class="btn b1">介绍</button><button class="btn b2">GG</button><button class="btn b3">下载</button></div></div>
+        </div>
+        <div class="nav"><div class="on">本月新作</div><div>搜索</div><div>我的</div></div>
+      </div>
+      <div class="screen">
+        <div class="hd"><div><div class="hd-title">找作品</div><div class="hd-sub">可切换 2DFan / ggb 来源</div></div></div>
+        <div class="bd">
+          <div class="field" style="margin-bottom:10px"><span>来源</span><b>2DFan ▾</b></div>
+          <div class="field" style="margin-bottom:10px"><span>关键词</span><b>输入游戏名…</b></div>
+          <div class="row" style="margin-bottom:12px"><button class="btn b1">开始搜索</button></div>
+          <div class="card"><div class="card-title">搜索结果卡片</div><div class="card-meta">手绘边框 + 彩色操作按钮</div><div class="row"><button class="btn b1">介绍</button><button class="btn b2">GG</button><button class="btn b3">下载</button></div></div>
+        </div>
+        <div class="nav"><div>本月新作</div><div class="on">搜索</div><div>我的</div></div>
+      </div>
+      <div class="screen">
+        <div class="hd"><div class="hd-title">介绍页</div><button class="fav-btn" style="background:#fffdf5">收藏</button></div>
+        <div class="bd">
+          <div class="card"><div class="card-title">魔法少女的约定</div><div class="card-meta">作品介绍内容区域 · 手绘纸感</div><div style="font-size:11px;line-height:1.8">这里的介绍正文保持清晰易读，卡片边缘用蜡笔线条勾勒，图片与文字一起融入纸张质感。</div></div>
+          <div class="card"><div class="card-title">收藏按钮状态</div><div class="row"><button class="fav-btn" style="background:#fffdf5">收藏</button><button class="fav-btn faved">取消收藏</button></div></div>
+        </div>
+        <div class="nav"><div>本月新作</div><div>搜索</div><div>我的</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- B -->
+  <div class="proposal b">
+    <div class="p-head"><span class="p-name">B · 水彩手账</span><span class="p-tag">柔和清新</span></div>
+    <p class="p-desc">奶油白底 + 柔粉/薄荷/淡紫水彩块 + 和纸胶带贴纸，细线手绘边框，安静耐看、久读不累。</p>
+    <div class="swatches"><span class="sw" style="background:#fffdfb"></span><span class="sw" style="background:#ffd1dc"></span><span class="sw" style="background:#c7ebd8"></span><span class="sw" style="background:#dcd3f5"></span><span class="sw" style="background:#ffe2a8"></span></div>
+    <div class="tabs"><button class="tab on" data-t="0">首页</button><button class="tab" data-t="1">搜索</button><button class="tab" data-t="2">介绍页</button></div>
+    <div class="phone">
+      <div class="screen on">
+        <div class="hd"><div><div class="hd-title">gal助手</div><div class="hd-sub">2DFan · galpic · ggb 一站式</div></div></div>
+        <div class="bd">
+          <svg class="doodle" viewBox="0 0 240 12"><path d="M2 7 C40 3 70 10 110 6 S180 9 238 5" fill="none" stroke="#e59ab4" stroke-width="2" stroke-linecap="round"/></svg>
+          <div class="card"><div class="card-title">2026 年 12 月新作</div><div class="card-meta">共 18 条 · 已排除三无</div><div class="row"><button class="btn b1">抓取</button><button class="btn b2">筛选</button></div></div>
+          <div class="card"><div class="card-title">魔法少女的约定</div><div class="card-meta">品牌：星尘社 · 12月24日</div><div class="row"><button class="btn b1">介绍</button><button class="btn b2">GG</button><button class="btn b3">下载</button></div></div>
+          <div class="card"><div class="card-title">夏日的风铃</div><div class="card-meta">品牌：青空 · 12月28日</div><div class="row"><button class="btn b1">介绍</button><button class="btn b2">GG</button><button class="btn b3">下载</button></div></div>
+        </div>
+        <div class="nav"><div class="on">本月新作</div><div>搜索</div><div>我的</div></div>
+      </div>
+      <div class="screen">
+        <div class="hd"><div><div class="hd-title">找作品</div><div class="hd-sub">可切换 2DFan / ggb 来源</div></div></div>
+        <div class="bd">
+          <div class="field" style="margin-bottom:10px"><span>来源</span><b>2DFan ▾</b></div>
+          <div class="field" style="margin-bottom:10px"><span>关键词</span><b>输入游戏名…</b></div>
+          <div class="row" style="margin-bottom:12px"><button class="btn b1">开始搜索</button></div>
+          <div class="card"><div class="card-title">搜索结果卡片</div><div class="card-meta">胶带贴纸 + 柔和笔刷按钮</div><div class="row"><button class="btn b1">介绍</button><button class="btn b2">GG</button><button class="btn b3">下载</button></div></div>
+        </div>
+        <div class="nav"><div>本月新作</div><div class="on">搜索</div><div>我的</div></div>
+      </div>
+      <div class="screen">
+        <div class="hd"><div class="hd-title">介绍页</div><button class="fav-btn" style="background:#ffd1dc">收藏</button></div>
+        <div class="bd">
+          <div class="card"><div class="card-title">魔法少女的约定</div><div class="card-meta">作品介绍内容区域 · 手账纸感</div><div style="font-size:11px;line-height:1.8">正文保持清晰易读，卡片顶部一条和纸胶带轻轻固定，柔和的边框让长篇介绍看起来更舒服。</div></div>
+          <div class="card"><div class="card-title">收藏按钮状态</div><div class="row"><button class="fav-btn" style="background:#ffd1dc">收藏</button><button class="fav-btn faved">取消收藏</button></div></div>
+        </div>
+        <div class="nav"><div>本月新作</div><div>搜索</div><div>我的</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- C -->
+  <div class="proposal c">
+    <div class="p-head"><span class="p-name">C · 马克笔漫画</span><span class="p-tag">元气撞色</span></div>
+    <p class="p-desc">柠檬黄 + 亮粉 + 青蓝撞色，粗黑描边与硬投影，按钮按下去「咔哒」收起阴影，最有二次元活力。</p>
+    <div class="swatches"><span class="sw" style="background:#ffe14d"></span><span class="sw" style="background:#ff6b8b"></span><span class="sw" style="background:#4ecdc4"></span><span class="sw" style="background:#fff"></span><span class="sw" style="background:#2b2a28"></span></div>
+    <div class="tabs"><button class="tab on" data-t="0">首页</button><button class="tab" data-t="1">搜索</button><button class="tab" data-t="2">介绍页</button></div>
+    <div class="phone">
+      <div class="screen on">
+        <div class="hd"><div><div class="hd-title">gal助手</div><div class="hd-sub">2DFan · galpic · ggb 一站式</div></div></div>
+        <div class="bd">
+          <svg class="doodle" viewBox="0 0 240 12"><path d="M2 9 L20 3 L36 9 L52 3 L68 9 L84 3 L100 9" fill="none" stroke="#ff6b8b" stroke-width="3" stroke-linejoin="round"/></svg>
+          <div class="card"><div class="card-title">2026 年 12 月新作</div><div class="card-meta">共 18 条 · 已排除三无</div><div class="row"><button class="btn b3">抓取</button><button class="btn b2">筛选</button></div></div>
+          <div class="card"><div class="card-title">魔法少女的约定</div><div class="card-meta">品牌：星尘社 · 12月24日</div><div class="row"><button class="btn b1">介绍</button><button class="btn b2">GG</button><button class="btn b3">下载</button></div></div>
+          <div class="card"><div class="card-title">夏日的风铃</div><div class="card-meta">品牌：青空 · 12月28日</div><div class="row"><button class="btn b1">介绍</button><button class="btn b2">GG</button><button class="btn b3">下载</button></div></div>
+        </div>
+        <div class="nav"><div class="on">本月新作</div><div>搜索</div><div>我的</div></div>
+      </div>
+      <div class="screen">
+        <div class="hd"><div><div class="hd-title">找作品</div><div class="hd-sub">可切换 2DFan / ggb 来源</div></div></div>
+        <div class="bd">
+          <div class="field" style="margin-bottom:10px"><span>来源</span><b>2DFan ▾</b></div>
+          <div class="field" style="margin-bottom:10px"><span>关键词</span><b>输入游戏名…</b></div>
+          <div class="row" style="margin-bottom:12px"><button class="btn b3">开始搜索</button></div>
+          <div class="card"><div class="card-title">搜索结果卡片</div><div class="card-meta">粗黑边 + 错位硬投影</div><div class="row"><button class="btn b1">介绍</button><button class="btn b2">GG</button><button class="btn b3">下载</button></div></div>
+        </div>
+        <div class="nav"><div>本月新作</div><div class="on">搜索</div><div>我的</div></div>
+      </div>
+      <div class="screen">
+        <div class="hd"><div class="hd-title">介绍页</div><button class="fav-btn" style="background:#ffe14d">收藏</button></div>
+        <div class="bd">
+          <div class="card"><div class="card-title">魔法少女的约定</div><div class="card-meta">作品介绍内容区域 · 漫画分镜感</div><div style="font-size:11px;line-height:1.8">清晰的黑边卡片像一格漫画，正文依然保持可读，重点信息可以用高亮色块强调。</div></div>
+          <div class="card"><div class="card-title">收藏按钮状态</div><div class="row"><button class="fav-btn" style="background:#ffe14d">收藏</button><button class="fav-btn faved">取消收藏</button></div></div>
+        </div>
+        <div class="nav"><div>本月新作</div><div>搜索</div><div>我的</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- D -->
+  <div class="proposal d">
+    <div class="p-head"><span class="p-name">D · 彩铅便签墙</span><span class="p-tag">清爽实用</span></div>
+    <p class="p-desc">浅纸点阵底 + 彩色便利贴卡片 + 虚线剪裁边，黄粉蓝绿按功能分色，最轻量、信息最好扫读。</p>
+    <div class="swatches"><span class="sw" style="background:#fff4b8"></span><span class="sw" style="background:#ffd9e2"></span><span class="sw" style="background:#d3ecff"></span><span class="sw" style="background:#fff"></span><span class="sw" style="background:#ff9f1c"></span></div>
+    <div class="tabs"><button class="tab on" data-t="0">首页</button><button class="tab" data-t="1">搜索</button><button class="tab" data-t="2">介绍页</button></div>
+    <div class="phone">
+      <div class="screen on">
+        <div class="hd"><div><div class="hd-title">gal助手</div><div class="hd-sub">2DFan · galpic · ggb 一站式</div></div></div>
+        <div class="bd">
+          <svg class="doodle" viewBox="0 0 240 12"><path d="M2 8 Q60 4 120 8 T238 8" fill="none" stroke="#9a9387" stroke-width="1.5" stroke-dasharray="5 4"/></svg>
+          <div class="card c-y"><div class="card-title">2026 年 12 月新作</div><div class="card-meta">共 18 条 · 已排除三无</div><div class="row"><button class="btn b1">抓取</button><button class="btn b2">筛选</button></div></div>
+          <div class="card c-b"><div class="card-title">魔法少女的约定</div><div class="card-meta">品牌：星尘社 · 12月24日</div><div class="row"><button class="btn b1">介绍</button><button class="btn b2">GG</button><button class="btn b3">下载</button></div></div>
+          <div class="card c-p"><div class="card-title">夏日的风铃</div><div class="card-meta">品牌：青空 · 12月28日</div><div class="row"><button class="btn b1">介绍</button><button class="btn b2">GG</button><button class="btn b3">下载</button></div></div>
+        </div>
+        <div class="nav"><div class="on">本月新作</div><div>搜索</div><div>我的</div></div>
+      </div>
+      <div class="screen">
+        <div class="hd"><div><div class="hd-title">找作品</div><div class="hd-sub">可切换 2DFan / ggb 来源</div></div></div>
+        <div class="bd">
+          <div class="field" style="margin-bottom:10px"><span>来源</span><b>2DFan ▾</b></div>
+          <div class="field" style="margin-bottom:10px"><span>关键词</span><b>输入游戏名…</b></div>
+          <div class="row" style="margin-bottom:12px"><button class="btn b1">开始搜索</button></div>
+          <div class="card c-b"><div class="card-title">搜索结果卡片</div><div class="card-meta">便利贴分色 + 彩铅虚线</div><div class="row"><button class="btn b1">介绍</button><button class="btn b2">GG</button><button class="btn b3">下载</button></div></div>
+        </div>
+        <div class="nav"><div>本月新作</div><div class="on">搜索</div><div>我的</div></div>
+      </div>
+      <div class="screen">
+        <div class="hd"><div class="hd-title">介绍页</div><button class="fav-btn" style="background:#fff4b8">收藏</button></div>
+        <div class="bd">
+          <div class="card c-y"><div class="card-title">魔法少女的约定</div><div class="card-meta">作品介绍内容区域 · 便签纸感</div><div style="font-size:11px;line-height:1.8">正文放在浅黄便签上，虚线边框像刚从本子上剪下来，长文阅读时眼睛更放松。</div></div>
+          <div class="card c-p"><div class="card-title">收藏按钮状态</div><div class="row"><button class="fav-btn" style="background:#fff4b8">收藏</button><button class="fav-btn faved">取消收藏</button></div></div>
+        </div>
+        <div class="nav"><div>本月新作</div><div>搜索</div><div>我的</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <h2>不论选哪套，都会一起做的交互优化</h2>
+  <ul>
+    <li><b>按钮手感</b>：按下即时反馈（蜡笔压扁 / 漫画阴影收起 / 便签轻陷），配合轻微倾斜与回弹。</li>
+    <li><b>收藏盖章</b>：点「收藏」时短暂弹出一个手绘红章动画，已收藏按钮配色随方案主题变化。</li>
+    <li><b>卡片入场</b>：结果卡片像贴纸一样依次轻贴上来，而不是整屏生硬出现。</li>
+    <li><b>页面切换</b>：保留现有左右滑入滑出，叠加手绘纸张翻页感；仍尊重系统「减少动态效果」。</li>
+    <li><b>加载与提示</b>：手绘小涂鸦转圈 + 气泡样式 Toast，失败提示更醒目但不刺眼。</li>
+    <li><b>可读性优先</b>：介绍页正文维持高对比与舒适字号，装饰只落在边框、标题和按钮上。</li>
+  </ul>
+</div>
+
+<script>
+document.querySelectorAll('.proposal').forEach(function (p) {
+  var tabs = p.querySelectorAll('.tab');
+  var screens = p.querySelectorAll('.screen');
+  tabs.forEach(function (t) {
+    t.onclick = function () {
+      var idx = Number(t.dataset.t);
+      tabs.forEach(function (x, i) { x.classList.toggle('on', i === idx); });
+      screens.forEach(function (s, i) { s.classList.toggle('on', i === idx); });
+    };
+  });
+  p.querySelectorAll('.fav-btn').forEach(function (b) {
+    b.onclick = function () { b.classList.toggle('faved'); b.textContent = b.classList.contains('faved') ? '取消收藏' : '收藏'; };
+  });
+});
+</script>
+</body>
+</html>

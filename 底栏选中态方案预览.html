@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>gal助手 · 底栏选中态方案预览</title>
+<style>
+  :root {
+    --bg:#f7f5f0; --paper:#fffdf8; --ink:#2b2a28; --muted:#777166; --pencil:#9a9387;
+    --c-yellow:#fff4b8; --c-pink:#ffd9e2; --c-blue:#d3ecff; --c-green:#d8f0d0;
+    --btn-coral:#ff9f9f; --btn-blue:#9ad9ff; --btn-green:#c8f0a8; --btn-yellow:#ffd6a5;
+    --dot:#d9d4c8; --danger:#e05a6b; --hand:"Kaiti SC","STKaiti","KaiTi","Segoe Print","Comic Sans MS",cursive;
+  }
+  html.night {
+    --bg:#22201d; --paper:#2b2824; --ink:#e8e2d6; --muted:#b3ab9e; --pencil:#8a8276;
+    --c-yellow:#4a422c; --c-pink:#4d333b; --c-blue:#2b3e4e; --c-green:#2e4430;
+    --btn-coral:#d97c7c; --btn-blue:#79b9de; --btn-green:#a2cf82; --btn-yellow:#e0b46e;
+    --dot:#3d3933; --danger:#f0808c;
+    --c-pink:#5d3d47; --c-blue:#344d5e; --c-green:#3a543d; --c-yellow:#554a30;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:26px 20px 60px; background-color:var(--bg); background-image:radial-gradient(var(--dot) .8px, transparent .8px); background-size:14px 14px; color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; }
+  .wrap { max-width:1060px; margin:0 auto; }
+  h1 { font-family:var(--hand); font-size:26px; margin:0 0 4px; letter-spacing:1px; }
+  .sub { color:var(--muted); font-size:13px; margin:0 0 18px; }
+  .bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:18px; }
+  .tab { padding:9px 16px; border:2px solid var(--ink); border-radius:240px 14px 210px 16px / 16px 210px 14px 240px; background:var(--paper); color:var(--ink); font-family:var(--hand); font-size:14px; font-weight:700; cursor:pointer; transform:rotate(-1deg); transition:transform .18s cubic-bezier(.34,1.56,.64,1); }
+  .tab:nth-child(2n) { transform:rotate(1deg); }
+  .tab.active { background:var(--btn-coral); transform:rotate(0deg) scale(1.04); }
+  .tab:active { transform:scale(.95); }
+  .night-btn { margin-left:auto; padding:7px 13px; border:1.5px dashed var(--pencil); border-radius:6px; background:var(--paper); color:var(--ink); font-family:var(--hand); font-size:13px; cursor:pointer; }
+  .scheme-info { background:var(--c-yellow); border:1.5px dashed var(--pencil); border-radius:4px; padding:12px 16px; margin-bottom:20px; }
+  .scheme-info h2 { font-family:var(--hand); font-size:18px; margin:0 0 4px; }
+  .scheme-info p { margin:0; font-size:13px; color:var(--muted); line-height:1.6; }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:20px; }
+  .panel { background:var(--paper); border:1.5px dashed var(--pencil); border-radius:8px; padding:16px; }
+  .panel-title { font-family:var(--hand); font-size:15px; font-weight:700; margin:0 0 12px; }
+  .phone { background-color:var(--bg); background-image:radial-gradient(var(--dot) .8px, transparent .8px); background-size:14px 14px; border:1.5px dashed var(--pencil); border-radius:12px; overflow:hidden; }
+  .phone-head { padding:14px 16px 10px; background:var(--paper); border-bottom:2px dashed var(--pencil); }
+  .phone-head h3 { margin:0; font-family:var(--hand); font-size:19px; }
+  .phone-head p { margin:2px 0 0; font-size:11px; color:var(--muted); }
+  .phone-body { padding:14px; min-height:120px; display:flex; align-items:center; justify-content:center; }
+  .phone-body .placeholder { font-family:var(--hand); color:var(--muted); font-size:13px; }
+
+  /* 底栏公共 */
+  .bottom-nav { height:64px; background:var(--paper); border-top:2px dashed var(--pencil); display:flex; position:relative; }
+  .nav-item { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; color:var(--muted); font-size:11px; font-family:var(--hand); cursor:pointer; user-select:none; position:relative; transition:opacity .18s; }
+  .nav-item .ico { width:30px; height:30px; display:block; }
+  .nav-item .label { position:relative; z-index:1; }
+  .nav-item.active { color:var(--ink); font-weight:700; }
+  .nav-item:not(.active) .ico { opacity:.68; filter:grayscale(.2); }
+  .nav-item.active .ico { filter:drop-shadow(0 1px 0 rgba(0,0,0,.08)); }
+
+  /* 原方案：下方红线（对照用） */
+  .mode-old .nav-item.active .label { border-bottom:3px solid var(--danger); border-radius:40% 60% 30% 70%; padding:0 4px 1px; }
+
+  /* A · 和纸胶带固定 */
+  .mode-a .nav-item.active .ico-wrap { position:relative; transform:scale(1.12) rotate(-3deg); transition:transform .24s cubic-bezier(.34,1.56,.64,1); }
+  .mode-a .nav-item.active .ico-wrap::before { content:""; position:absolute; left:50%; top:-6px; width:26px; height:9px; margin-left:-13px; background:var(--btn-yellow); opacity:.85; border-left:1px dashed var(--ink); border-right:1px dashed var(--ink); transform:rotate(-8deg); z-index:2; }
+  .mode-a .nav-item.active .ico { filter:drop-shadow(1px 2px 0 rgba(0,0,0,.12)); }
+  .mode-a .nav-item.active .label { background:var(--c-yellow); padding:0 7px; border-radius:12px 4px 10px 4px; }
+
+  /* B · 彩笔圈选 */
+  .mode-b .nav-item.active .ico-wrap { position:relative; }
+  .mode-b .nav-item.active .ico-wrap::after { content:""; position:absolute; inset:-5px -6px -4px -6px; border:2.5px solid var(--btn-coral); border-radius:62% 38% 55% 45% / 48% 56% 44% 52%; transform:rotate(-7deg); pointer-events:none; }
+  .mode-b .nav-item.active .ico { transform:scale(1.06); }
+  .mode-b .nav-item[data-idx="1"].active .ico-wrap::after { border-color:var(--btn-blue); }
+  .mode-b .nav-item[data-idx="2"].active .ico-wrap::after { border-color:var(--btn-green); }
+
+  /* C · 歪斜便签底托 */
+  .mode-c .nav-item.active::before { content:""; position:absolute; left:8px; right:8px; top:5px; bottom:5px; background:var(--c-pink); border:1.5px dashed var(--pencil); border-radius:5px; transform:rotate(-2.5deg); box-shadow:2px 2px 0 rgba(0,0,0,.08); }
+  .mode-c .nav-item[data-idx="1"].active::before { background:var(--c-blue); transform:rotate(2deg); }
+  .mode-c .nav-item[data-idx="2"].active::before { background:var(--c-green); transform:rotate(-1.8deg); }
+  .mode-c .nav-item.active .ico { transform:scale(1.06) rotate(-3deg); }
+  .mode-c .nav-item.active .label { transform:rotate(-1deg); }
+
+  /* D · 小红章勾选 */
+  .mode-d .nav-item.active .ico-wrap { position:relative; transform:scale(1.08) rotate(-2deg); transition:transform .24s cubic-bezier(.34,1.56,.64,1); }
+  .mode-d .nav-item.active .ico-wrap::after { content:"✓"; position:absolute; right:-7px; top:-5px; width:15px; height:15px; border:2px solid var(--danger); border-radius:55% 45% 60% 40%; color:var(--danger); background:var(--paper); font-family:var(--hand); font-size:11px; font-weight:900; line-height:12px; text-align:center; transform:rotate(12deg); animation:stamp .3s cubic-bezier(.34,1.56,.64,1) both; }
+  @keyframes stamp { from { transform:rotate(12deg) scale(1.8); opacity:0; } to { transform:rotate(12deg) scale(1); opacity:1; } }
+  .mode-d .nav-item.active .label { letter-spacing:1px; }
+
+  .compare { margin-top:20px; }
+  .compare-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
+  .mini { background:var(--paper); border:1.5px dashed var(--pencil); border-radius:8px; overflow:hidden; }
+  .mini-title { font-family:var(--hand); font-size:13px; font-weight:700; padding:8px 12px; border-bottom:1px dashed var(--pencil); }
+  .footnote { margin-top:18px; font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>gal助手 · 底栏选中态方案</h1>
+  <p class="sub">图标已定 <strong>C · 手绘贴纸徽章</strong>；下面替换「选中时下方一条红线」，共 4 套方案，点击底部三个图标可实际切换选中态。</p>
+  <div class="bar" id="tabs"></div>
+  <div class="scheme-info" id="schemeInfo"></div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="panel-title">① 手机底栏实际效果（可点击切换）</div>
+      <div class="phone">
+        <div class="phone-head"><h3>gal助手</h3><p>2DFan · galpic · ggb 一站式资源助手</p></div>
+        <div class="phone-body"><span class="placeholder" id="bodyHint">本月新作内容区…</span></div>
+        <div class="bottom-nav" id="navPreview"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">② 与现在「红线」方案的直观对比</div>
+      <div class="phone">
+        <div class="phone-head"><h3>现在（对照）</h3><p>选中文字下方一条红线</p></div>
+        <div class="phone-body"><span class="placeholder">选中文字下方一条红线</span></div>
+        <div class="bottom-nav mode-old" id="navOld"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="compare">
+    <div class="panel-title">③ 四套方案横排速览（均选中「本月新作」）</div>
+    <div class="compare-grid" id="compareGrid"></div>
+  </div>
+  <p class="footnote">提示：右上角可切换夜间纸色，检查选中态在深色底栏上的辨识度。确定方案后，我会把 C 图标 + 所选选中态一起落地到 App 并打包到 33 / 1.28。</p>
+</div>
+<script>
+const INK = 'var(--ink)';
+const ICONS = [
+  { key:'calendar', name:'本月新作', tint:'var(--c-pink)',
+    outline:'M9 13 Q9 10 13 10 L35 9 Q39 9 39 13 L38 37 Q38 40 34 40 L13 39 Q9 39 9 35 Z',
+    badge:'<path d="M9 18 Q24 16 39 18 M16 7 L16 13 M32 7 L32 13" fill="none" stroke="'+INK+'" stroke-width="1.8" stroke-linecap="round"/><path d="M15 25 l4 0 M23 25 l4 0 M31 25 l3 0 M15 32 l4 0 M23 32 l4 0" fill="none" stroke="'+INK+'" stroke-width="1.8" stroke-linecap="round"/>' },
+  { key:'search', name:'搜索', tint:'var(--c-blue)',
+    outline:'M21 10 C28 10 33 15 33 22 C33 29 28 34 21 34 C14 34 9 29 9 22 C9 15 14 10 21 10 Z',
+    badge:'<path d="M30 31 L39 40" fill="none" stroke="'+INK+'" stroke-width="2.3" stroke-linecap="round"/><path d="M15 17 Q17 14 21 13" fill="none" stroke="'+INK+'" stroke-width="1.5" stroke-linecap="round" opacity=".6"/>' },
+  { key:'user', name:'我的', tint:'var(--c-green)',
+    outline:'M24 9 C29 9 32 12 32 17 C32 22 29 25 24 25 C19 25 16 22 16 17 C16 12 19 9 24 9 Z M10 40 C11 32 17 28 24 28 C31 28 37 32 38 40 Z',
+    badge:'<path d="M21 29 Q24 33 27 29" fill="none" stroke="'+INK+'" stroke-width="1.6" stroke-linecap="round" opacity=".6"/>' }
+];
+const NAVS = ['calendar','search','user'];
+
+function renderC(ic) {
+  return '<svg viewBox="0 0 48 48" class="ico" aria-hidden="true">'
+    + '<path d="M6 8 Q6 5 10 5 L39 6 Q42 6 42 10 L41 39 Q41 42 37 42 L9 41 Q6 41 6 37 Z" fill="'+ic.tint+'" stroke="'+INK+'" stroke-width="1.5" stroke-dasharray="3 2" transform="rotate(-4 24 24)"/>'
+    + '<g transform="translate(0,1) scale(.86) translate(4,4)">'
+    + '<path d="'+ic.outline+'" fill="none" stroke="'+INK+'" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>'
+    + ic.badge + '</g></svg>';
+}
+function navHtml(activeIdx, interactive) {
+  return NAVS.map((k, i) =>
+    '<div class="nav-item' + (i === activeIdx ? ' active' : '') + '" data-idx="'+i+'">'
+    + '<span class="ico-wrap">' + renderC(ICONS[i]) + '</span>'
+    + '<span class="label">' + ICONS[i].name + '</span></div>'
+  ).join('');
+}
+
+const SCHEMES = [
+  { id:'A', mode:'mode-a', name:'A · 和纸胶带固定', desc:'选中的贴纸微微放大，顶上贴一条斜斜的和纸胶带，文字配一小块暖黄底。像把贴纸亲手粘在底栏上，完全不用线。' },
+  { id:'B', mode:'mode-b', name:'B · 彩笔圈选', desc:'用彩色蜡笔把选中的图标随手圈起来（日历珊瑚、搜索天蓝、我的草绿），最有手绘笔记本的味道，图标本身不变形。' },
+  { id:'C', mode:'mode-c', name:'C · 歪斜便签底托', desc:'整个选中格铺一张歪斜的彩色便签底纸，贴纸浮在上面。选中范围最大、最醒目，一眼就知道在哪一页。' },
+  { id:'D', mode:'mode-d', name:'D · 小红章勾选', desc:'选中贴纸右上角盖一枚「✓」手绘红章，带盖章弹跳动画。最克制、最清爽，文字和图标都保持原样。' }
+];
+let current = (location.hash || '#A').slice(1).toUpperCase();
+if (!SCHEMES.some(x => x.id === current)) current = 'A';
+let activeIdx = 0;
+const $ = (id) => document.getElementById(id);
+
+function render() {
+  const s = SCHEMES.find(x => x.id === current);
+  $('tabs').innerHTML = SCHEMES.map(x => '<button class="tab' + (x.id===current?' active':'') + '" data-id="'+x.id+'">'+x.name+'</button>').join('')
+    + '<button class="night-btn" id="nightBtn">' + (document.documentElement.classList.contains('night') ? '☀ 切回日间' : '🌙 预览夜间') + '</button>';
+  $('schemeInfo').innerHTML = '<h2>'+s.name+'</h2><p>'+s.desc+'</p>';
+  const nav = $('navPreview');
+  nav.className = 'bottom-nav ' + s.mode;
+  nav.innerHTML = navHtml(activeIdx, true);
+  nav.querySelectorAll('.nav-item').forEach(el => el.onclick = () => {
+    activeIdx = Number(el.dataset.idx);
+    $('bodyHint').textContent = ICONS[activeIdx].name + '内容区…';
+    render();
+  });
+  $('bodyHint').textContent = ICONS[activeIdx].name + '内容区…';
+  $('navOld').innerHTML = navHtml(0, false);
+  $('compareGrid').innerHTML = SCHEMES.map(x =>
+    '<div class="mini"><div class="mini-title">'+x.name+'</div>'
+    + '<div class="bottom-nav '+x.mode+'">' + navHtml(0, false) + '</div></div>'
+  ).join('');
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => { current = b.dataset.id; render(); });
+  $('nightBtn').onclick = () => { document.documentElement.classList.toggle('night'); render(); };
+}
+render();
+</script>
+</body>
+</html>
