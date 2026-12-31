@@ -358,16 +358,17 @@ function parseSubjectProfile(html) {
   return { subjectId: props.subjectId ? String(props.subjectId) : '', title, cover, meta, tags, navCounts, props };
 }
 
-// ggb 下载资源搜索（ggb.dlgal.com 的移动版搜索接口，POST 表单，返回 JSON）
-async function searchGgb(keyword) {
+// ggb / ggbases 下载资源搜索（移动版搜索接口，POST 表单，返回 JSON）
+async function searchGgb(keyword, host) {
+  const siteHost = String(host || 'ggb.dlgal.com').replace(/^https?:\/\//i, '').replace(/\/.*$/, '') || 'ggb.dlgal.com';
   const body = 'title=' + encodeURIComponent(keyword) + '&p=-1';
-  const resp = await withTimeout(fetch('https://ggb.dlgal.com/search.so?json=1', {
+  const resp = await withTimeout(fetch('https://' + siteHost + '/search.so?json=1', {
     method: 'POST',
     headers: {
       'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36',
       'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
       'X-Requested-With': 'XMLHttpRequest',
-      'Referer': 'https://ggb.dlgal.com/',
+      'Referer': 'https://' + siteHost + '/',
     },
     body,
   }), 20000, '页面请求超时');
@@ -443,16 +444,18 @@ function nativeHttpGet(url, headers) { return nativeHttpRequest('GET', url, head
 
 // ggb 磁链：先取 magnet.so?id=... 页面里的 downid，再 POST 获取 hash，拼成 magnet URI
 // 与网页脚本保持一致：downid 只取小写十六进制；POST 失败时重试镜像域名与 body 参数形式。
-async function fetchGgbMagnet(id) {
+async function fetchGgbMagnet(id, host) {
   const resourceId = String(id || '').trim();
   if (!resourceId) throw new Error('缺少资源 ID');
+  const siteHost = String(host || 'ggb.dlgal.com').replace(/^https?:\/\//i, '').replace(/\/.*$/, '') || 'ggb.dlgal.com';
+  const origin = 'https://' + siteHost;
   const headers = {
     'Accept': 'application/json, text/plain, */*',
     'X-Requested-With': 'XMLHttpRequest',
     'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36',
-    'Referer': 'https://ggb.dlgal.com/',
+    'Referer': origin + '/',
   };
-  const pageUrl = 'https://ggb.dlgal.com/magnet.so?id=' + encodeURIComponent(resourceId);
+  const pageUrl = origin + '/magnet.so?id=' + encodeURIComponent(resourceId);
   const pageResp = await withTimeout(nativeHttpGet(pageUrl, headers), 15000, '磁力页请求超时');
   if (!pageResp.ok) throw new Error('磁力页 HTTP ' + pageResp.status);
   const pageHtml = await pageResp.text();
@@ -464,7 +467,7 @@ async function fetchGgbMagnet(id) {
   const downid = downMatch[1];
   const finalUrl = pageResp.url || pageUrl;
   const bases = [];
-  const candidates = [finalUrl ? new URL(finalUrl).origin : '', 'https://ggb.dlgal.com', 'https://www.ggbases.com', 'https://ggbases.com'];
+  const candidates = [finalUrl ? new URL(finalUrl).origin : '', origin, 'https://ggb.dlgal.com', 'https://www.ggbases.com', 'https://ggbases.com'];
   for (const candidate of candidates) {
     try {
       const origin = new URL(candidate).origin;
@@ -499,13 +502,13 @@ async function fetchGgbMagnet(id) {
 
 // 复制 ggb 单条结果的磁链：带 20s 超时与「点此取消」
 let magnetPending = false;
-async function copyGgbMagnet(id) {
+async function copyGgbMagnet(id, host) {
   if (magnetPending) return;
   magnetPending = true;
   let aborted = false;
   showToast('正在获取磁链…（点此取消）', 0, () => { aborted = true; hideToast(); });
   try {
-    const magnet = await withTimeout(fetchGgbMagnet(id), 20000, '获取磁链超时');
+    const magnet = await withTimeout(fetchGgbMagnet(id, host), 20000, '获取磁链超时');
     hideToast();
     if (aborted) return;
     await copyTitle(magnet);
@@ -545,7 +548,7 @@ async function checkGgbAccess() {
   } catch (e) {
     btn.disabled = false;
     box.className = 'status error';
-    box.textContent = '首页访问失败：' + e.message;
+    box.textContent = '首页访问失败：' + e.message + '\n建议：切换网络源或开启代理';
     return;
   }
   box.textContent = home + '\n正在检测搜索接口...';
@@ -557,7 +560,7 @@ async function checkGgbAccess() {
   } catch (e) {
     btn.disabled = false;
     box.className = 'status error';
-    box.textContent = home + '\n搜索接口失败：' + e.message;
+    box.textContent = home + '\n搜索接口失败：' + e.message + '\n建议：切换网络源或开启代理';
   }
 }
 
@@ -916,12 +919,29 @@ function showChecking(msg) {
   $('appScreen').style.display = 'none';
 }
 
+function positionProgressBar() {
+  const bar = $('progressBar');
+  if (!bar) return;
+  let host = $('appScreen');
+  if (typeof pageStack !== 'undefined' && pageStack.length) {
+    for (let i = pageStack.length - 1; i >= 0; i--) {
+      const el = $(pageStack[i]);
+      if (el && el.style.display !== 'none') { host = el; break; }
+    }
+  }
+  const header = host && host.querySelector('header, .page-header');
+  bar.style.top = header ? Math.round(header.getBoundingClientRect().bottom) + 'px' : '0px';
+}
 function setProgress(pct, text) {
   const bar = $('progressBar');
+  const p = Math.max(0, Math.min(100, Number(pct) || 0));
   if (bar) {
-    bar.style.display = pct > 0 ? 'block' : 'none';
+    positionProgressBar();
+    bar.style.display = p > 0 ? 'block' : 'none';
     const fill = $('progressFill');
-    if (fill) fill.style.width = pct + '%';
+    if (fill) fill.style.width = p + '%';
+    const label = $('progressText');
+    if (label && text) label.textContent = text;
   }
   // 进度文字仅做普通提示，不再依赖已移除的状态卡片；错误由 setStatus 走 toast
   if (text) setStatus(text, '');
@@ -936,6 +956,8 @@ function bindSwipeBack(el) {
   let startX = 0, startY = 0, dx = 0, tracking = false;
   el.addEventListener('touchstart', (e) => {
     if (e.touches.length !== 1) return;
+    // CG 页左右滑动模式下，左边缘右滑属于「上一张」，不再触发侧滑返回
+    if (el.id === 'galpicViewScreen' && typeof getCgSwipeMode === 'function' && getCgSwipeMode() === 'horizontal') return;
     const t = e.touches[0];
     startX = t.clientX; startY = t.clientY; dx = 0;
     tracking = startX <= 30;
@@ -1169,6 +1191,7 @@ function renderDetailProfile(profile, subjectId) {
   const metaParts = [profile.meta['品牌'], profile.meta['发售日期']].filter(Boolean);
   let html = '<div class="profile-card"><div class="profile-top">';
   if (profile.cover && !noImageMode) html += '<img class="profile-cover" src="' + escapeHtml(profile.cover) + '" alt="">';
+  else if (!noImageMode) html += '<div class="profile-cover-fallback">封面<br>暂无</div>';
   html += '<div class="profile-info"><div class="profile-name">' + escapeHtml(profile.title || '') + '</div>';
   if (score) html += '<div class="profile-score">★ ' + score + '<span class="cnt">' + ranks + ' 人评价</span></div>';
   if (metaParts.length) html += '<div class="profile-meta">' + metaParts.map(escapeHtml).join(' · ') + '</div>';
@@ -1218,6 +1241,15 @@ async function loadDetailProfile(subjectId) {
     const html = await getSubjectPageHtml(subjectId);
     if (detailFavState.subjectId !== subjectId) return;
     const profile = parseSubjectProfile(html);
+    // 2DFan 封面图床 img.achost.top 校验 Referer，WebView 直连会 404；
+    // 与介绍页正文图片一样通过原生下载转成 data URI 内嵌。
+    if (profile.cover && !noImageMode) {
+      try {
+        const data = await proxyImage(profile.cover, getCookie(), 'https://fan2d.top/');
+        profile.cover = (data && data.base64) ? ('data:' + data.mime + ';base64,' + data.base64) : '';
+      } catch (e) { profile.cover = ''; }
+    }
+    if (detailFavState.subjectId !== subjectId) return;
     renderDetailProfile(profile, subjectId);
     detailCommentsHtml = html;
     const count = profile.navCounts['评论'] || '';
@@ -1540,38 +1572,50 @@ async function copyTitle(title) {
 async function doGalpicSearch(title) {
   const keyword = (title || '').trim();
   if (!keyword) { setStatus('无法获取游戏名称', 'error'); return; }
+  setProgress(25, '正在搜索 CG...');
   showCenterStatus('正在搜索中...', true, 0);
   try {
     const items = await searchGalpic(keyword);
     if (!items.length) {
+      setProgress(0, '');
       showCenterStatus('无结果', false, 2200);
       return;
     }
+    setProgress(90, '找到 ' + items.length + ' 个 CG 结果');
     hideCenterStatus();
     $('galpicListTitle').textContent = 'galpic：' + keyword;
     renderGalpicList(items);
     openPage('galpicListScreen');
+    setProgress(0, '');
   } catch (e) {
+    setProgress(0, '');
     showCenterStatus('搜索失败：' + e.message, false, 2600);
   }
 }
 
-// ggb 搜索：搜索中 / 无结果 居中提示，有结果才跳转到 ggb 列表页（行布局）
-async function doGgbSearch(title) {
+// ggb / ggbases 搜索：搜索中 / 无结果 居中提示，有结果才跳转到 ggb 列表页（行布局）
+async function doGgbSearch(title, opts) {
   const keyword = (title || '').trim();
   if (!keyword) { showCenterStatus('无法获取游戏名称', false, 2200); return; }
+  const siteHost = (opts && opts.host) ? String(opts.host).replace(/^https?:\/\//i, '').replace(/\/.*$/, '') : 'ggb.dlgal.com';
+  const label = (opts && opts.label) ? opts.label : 'ggb';
+  setProgress(25, '正在搜索 ' + label + '...');
   showCenterStatus('正在搜索中...', true, 0);
   try {
-    const { items, total } = await searchGgb(keyword);
+    const { items, total } = await searchGgb(keyword, siteHost);
     if (!items.length) {
+      setProgress(0, '');
       showCenterStatus('无结果', false, 2200);
       return;
     }
+    setProgress(90, '找到 ' + items.length + ' 条下载结果');
     hideCenterStatus();
-    $('ggbSearchTitle').textContent = 'ggb：' + keyword;
-    renderGgbList(items, total);
+    $('ggbSearchTitle').textContent = label + '：' + keyword;
+    renderGgbList(items, total, siteHost);
     openPage('ggbSearchScreen');
+    setProgress(0, '');
   } catch (e) {
+    setProgress(0, '');
     showCenterStatus('搜索失败：' + e.message, false, 6000, '检测 ggb 访问', () => {
       openPage('cookieManageScreen');
       checkGgbAccess();
@@ -1579,7 +1623,7 @@ async function doGgbSearch(title) {
   }
 }
 
-function renderGgbList(items, total) {
+function renderGgbList(items, total, host) {
   const box = $('ggbSearchContent');
   box.innerHTML = '';
   if (total > items.length) {
@@ -1610,6 +1654,7 @@ function renderGgbList(items, total) {
     copyBtn.className = 'small';
     copyBtn.dataset.action = 'copyGgbMagnet';
     copyBtn.dataset.id = ggbItemId(it);
+    copyBtn.dataset.host = it.host || host || '';
     copyBtn.textContent = '复制磁链';
     row.appendChild(copyBtn);
     box.appendChild(row);
@@ -1617,13 +1662,15 @@ function renderGgbList(items, total) {
 }
 
 async function doGgbSearchBySubject(subjectId) {
+  setProgress(10, '正在获取游戏名称...');
   showCenterStatus('正在获取游戏名称...', true, 0);
   try {
     const info = await fetchSubjectInfo(subjectId);
     hideCenterStatus();
     if (info.title) doGgbSearch(info.title);
-    else showCenterStatus('无法获取游戏名称', false, 2200);
+    else { setProgress(0, ''); showCenterStatus('无法获取游戏名称', false, 2200); }
   } catch (e) {
+    setProgress(0, '');
     hideCenterStatus();
     showCenterStatus('获取游戏名称失败：' + e.message, false, 6000, '检测 ggb 访问', () => {
       openPage('cookieManageScreen');
@@ -1648,15 +1695,43 @@ function renderGalpicList(items) {
     meta.textContent = '图片 ' + g.imageCount + ' · 资源 ' + g.resourceCount;
     info.appendChild(name);
     info.appendChild(meta);
+    const btns = document.createElement('div');
+    btns.className = 'row-btns';
+    if (g.resourceCount > 0 && g.resourceUrl) {
+      const resBtn = document.createElement('button');
+      resBtn.className = 'small';
+      resBtn.textContent = '资源';
+      resBtn.dataset.action = 'galpicResource';
+      resBtn.dataset.resourceUrl = g.resourceUrl;
+      resBtn.dataset.title = g.title;
+      btns.appendChild(resBtn);
+    }
     const btn = document.createElement('button');
     btn.className = 'small';
     btn.textContent = '查看';
     btn.dataset.action = 'galpicView';
     btn.dataset.gid = g.gid;
+    btns.appendChild(btn);
     row.appendChild(info);
-    row.appendChild(btn);
+    row.appendChild(btns);
     box.appendChild(row);
   }
+}
+
+// CG 结果里的「资源」按钮：按原网页资源链接的关键词，在 App 内展示 ggbases 搜索结果
+async function doGalpicResource(g) {
+  const rawUrl = String((g && g.resourceUrl) || '');
+  let keyword = (g && g.title) || '';
+  let host = 'ggbases.dlgal.com';
+  try {
+    const u = new URL(rawUrl.startsWith('//') ? 'https:' + rawUrl : rawUrl);
+    if (u.host) host = u.host;
+    const t = u.searchParams.get('title');
+    if (t) keyword = t;
+  } catch (e) { /* 解析失败时用标题兜底 */ }
+  keyword = String(keyword || '').trim();
+  if (!keyword) { showToast('无法获取资源关键词', 2500); return; }
+  await doGgbSearch(keyword, { host: host, label: '资源' });
 }
 
 async function getGalpicImageUrls(gid) {
@@ -1669,24 +1744,218 @@ async function getGalpicImageUrls(gid) {
   return urls;
 }
 
+// CG 查看方式：vertical（上下滑动，默认）/ horizontal（左右滑动），状态持久记住
+const CG_SWIPE_MODE_KEY = 'df_cg_swipe_mode';
+let cgSwipeMode = 'vertical';
+let cgState = null;
+let cgViewToken = 0;
+
+function getCgSwipeMode() { return cgSwipeMode; }
+function loadCgSwipeMode() {
+  try {
+    const saved = localStorage.getItem(CG_SWIPE_MODE_KEY);
+    cgSwipeMode = saved === 'horizontal' ? 'horizontal' : 'vertical';
+  } catch (e) { cgSwipeMode = 'vertical'; }
+  updateCgSwipeModeUi();
+}
+function saveCgSwipeMode(mode) {
+  cgSwipeMode = mode === 'horizontal' ? 'horizontal' : 'vertical';
+  try { localStorage.setItem(CG_SWIPE_MODE_KEY, cgSwipeMode); } catch (e) {}
+  updateCgSwipeModeUi();
+}
+function toggleCgSwipeMode() {
+  saveCgSwipeMode(cgSwipeMode === 'vertical' ? 'horizontal' : 'vertical');
+  showToast(cgSwipeMode === 'vertical' ? '已切换：上下浏览全部图片' : '已切换：左右单图滑动', 1600);
+  if (cgState && $('galpicViewScreen') && $('galpicViewScreen').style.display !== 'none') renderCgView();
+}
+function updateCgSwipeModeUi() {
+  const btn = $('cgSwipeModeBtn');
+  if (btn) btn.textContent = cgSwipeMode === 'vertical' ? '↕ 上下' : '↔ 左右';
+  const hint = $('cgHintText');
+  if (hint) hint.textContent = cgSwipeMode === 'vertical' ? '上下滚动浏览全部图片' : '左滑下一张 · 右滑上一张';
+}
+
+function updateCgLoadText() {
+  const box = $('cgLoadText');
+  if (!box || !cgState) return;
+  box.textContent = cgState.loaded >= cgState.total
+    ? '已全部加载 ' + cgState.total + ' 张'
+    : '已加载 ' + cgState.loaded + ' / ' + cgState.total + ' 张';
+}
+function renderCgView() {
+  const st = cgState;
+  if (!st) return;
+  const box = $('galpicViewContent');
+  const isSingle = getCgSwipeMode() === 'horizontal';
+  box.classList.toggle('cg-single', isSingle);
+  const toolbar = '<div class="cg-toolbar"><span class="cg-counter" id="cgCounter"></span>'
+    + '<span class="cg-load" id="cgLoadText"></span></div>';
+  if (isSingle) {
+    box.innerHTML = toolbar
+      + '<div class="cg-stage" id="cgStage"></div>'
+      + '<div class="cg-hint"><span id="cgHintText"></span></div>';
+    updateCgSwipeModeUi();
+    renderCgCurrent();
+  } else {
+    let html = toolbar + '<div id="cgAllList">';
+    for (let i = 0; i < st.total; i++) {
+      html += '<div class="cg-all-item" id="cgItem' + i + '"></div>';
+    }
+    html += '</div>';
+    box.innerHTML = html;
+    const counter = $('cgCounter');
+    if (counter) counter.textContent = '共 ' + st.total + ' 张';
+    for (let i = 0; i < st.total; i++) updateCgItem(i);
+  }
+  updateCgLoadText();
+}
+function updateCgItem(i) {
+  const st = cgState;
+  if (!st || getCgSwipeMode() === 'horizontal') return;
+  const item = $('cgItem' + i);
+  if (!item) return;
+  const src = st.images[i];
+  item.innerHTML = '<div class="cg-idx">第 ' + (i + 1) + ' 张</div>'
+    + (src ? '<img src="' + src + '" alt="CG ' + (i + 1) + '">'
+      : '<div class="cg-all-placeholder">' + (st.failed[i]
+        ? '加载失败 <button type="button" class="small" data-cg-retry="' + i + '">重试</button>'
+        : '<div class="spinner"></div>加载中...') + '</div>');
+}
+function renderCgCurrent() {
+  const st = cgState;
+  if (!st) return;
+  const stage = $('cgStage');
+  const counter = $('cgCounter');
+  if (!stage || !counter) return;
+  counter.textContent = '第 ' + (st.index + 1) + ' / 共 ' + st.total + ' 张';
+  const src = st.images[st.index];
+  if (src) {
+    stage.innerHTML = '<img src="' + src + '" alt="CG ' + (st.index + 1) + '">';
+  } else if (st.failed[st.index]) {
+    stage.innerHTML = '<div class="cg-placeholder">第 ' + (st.index + 1) + ' 张加载失败<br>'
+      + '<div class="cg-nav-row"><button type="button" class="small" id="cgRetryBtn">重试这张</button></div></div>';
+    const retry = $('cgRetryBtn');
+    if (retry) retry.onclick = () => loadCgOne(st.index);
+  } else {
+    stage.innerHTML = '<div class="cg-placeholder"><div class="spinner"></div>第 ' + (st.index + 1) + ' 张加载中...</div>';
+  }
+}
+function cgStep(delta) {
+  if (!cgState) return;
+  const next = cgState.index + delta;
+  if (next < 0 || next >= cgState.total) return;
+  cgState.index = next;
+  renderCgCurrent();
+}
+async function loadCgOne(i) {
+  const st = cgState;
+  if (!st || !st.urls[i]) return;
+  const token = st.token;
+  st.failed[i] = false;
+  if (getCgSwipeMode() === 'horizontal' && i === st.index) renderCgCurrent();
+  else updateCgItem(i);
+  try {
+    const data = await proxyImage(st.urls[i], '', 'https://www.galpic.xyz/');
+    if (!cgState || cgState.token !== token) return;
+    st.images[i] = data && data.base64 ? 'data:' + data.mime + ';base64,' + data.base64 : null;
+    st.failed[i] = !st.images[i];
+  } catch (e) {
+    if (!cgState || cgState.token !== token) return;
+    st.images[i] = null;
+    st.failed[i] = true;
+  }
+  if (!st.counted[i]) { st.counted[i] = true; st.loaded++; }
+  if (getCgSwipeMode() === 'horizontal' && i === st.index) renderCgCurrent();
+  else updateCgItem(i);
+  updateCgLoadText();
+  const screen = $('galpicViewScreen');
+  if (screen && screen.style.display !== 'none') {
+    setProgress(Math.min(95, 10 + Math.round(85 * st.loaded / st.total)), 'CG 已加载 ' + st.loaded + ' / ' + st.total + ' 张');
+    if (st.loaded >= st.total) setTimeout(() => {
+      if (cgState && cgState.token === token && screen.style.display !== 'none') setProgress(0, '');
+    }, 500);
+  }
+}
+function bindCgGestures() {
+  const el = $('galpicViewContent');
+  if (!el || el.dataset.cgGestureBound) return;
+  el.dataset.cgGestureBound = '1';
+  el.addEventListener('click', (e) => {
+    const retry = e.target.closest('button[data-cg-retry]');
+    if (retry) loadCgOne(parseInt(retry.dataset.cgRetry, 10));
+  });
+  let sx = 0, sy = 0, lastDx = 0, active = false;
+  el.addEventListener('touchstart', (e) => {
+    if (getCgSwipeMode() !== 'horizontal' || e.touches.length !== 1 || !cgState || cgState.total <= 1) return;
+    const t = e.touches[0];
+    sx = t.clientX; sy = t.clientY; lastDx = 0; active = true;
+  }, { passive: true });
+  el.addEventListener('touchmove', (e) => {
+    if (!active || e.touches.length !== 1 || !cgState) return;
+    const t = e.touches[0];
+    const dx = t.clientX - sx, dy = t.clientY - sy;
+    lastDx = dx;
+    if (Math.abs(dy) > Math.abs(dx)) { active = false; return; }
+    const stage = $('cgStage');
+    if (stage) {
+      stage.classList.add('touch-drag');
+      stage.style.transform = 'translateX(' + (dx * 0.3) + 'px)';
+    }
+  }, { passive: true });
+  const finish = (allowSwitch) => {
+    if (!active) return;
+    active = false;
+    const stage = $('cgStage');
+    if (stage) { stage.classList.remove('touch-drag'); stage.style.transform = ''; }
+    if (!allowSwitch || !cgState) return;
+    if (Math.abs(lastDx) >= 45) cgStep(lastDx < 0 ? 1 : -1);
+  };
+  el.addEventListener('touchend', () => finish(true), { passive: true });
+  el.addEventListener('touchcancel', () => finish(false), { passive: true });
+}
+
 async function doGalpicView(gid) {
+  const token = ++cgViewToken;
+  cgState = null;
   $('galpicViewTitle').textContent = gid;
-  $('galpicViewContent').innerHTML = '<p class="hint">正在加载图片...</p>';
+  setProgress(10, '正在获取 CG 图片列表...');
+  const box = $('galpicViewContent');
+  box.innerHTML = '<div class="cg-toolbar"><span class="cg-counter" id="cgCounter">正在获取图片列表...</span>'
+    + '<span class="cg-load" id="cgLoadText"></span></div>'
+    + '<div class="cg-placeholder" style="padding-top:40px;"><div class="spinner"></div>正在加载...</div>';
+  bindCgGestures();
   openPage('galpicViewScreen');
   try {
     const urls = await getGalpicImageUrls(gid);
-    const box = $('galpicViewContent');
-    box.innerHTML = '';
-    for (let i = 0; i < urls.length; i++) {
-      const data = await proxyImage(urls[i], '', 'https://www.galpic.xyz/');
-      const img = document.createElement('img');
-      if (data && data.base64) img.src = 'data:' + data.mime + ';base64,' + data.base64;
-      else img.alt = '图片加载失败 ' + (i + 1);
-      box.appendChild(img);
+    if (token !== cgViewToken) return;
+    if (!urls.length) {
+      setProgress(0, '');
+      box.innerHTML = '<div class="cg-placeholder">无图片</div>';
+      return;
     }
-    if (!urls.length) box.innerHTML = '<p class="hint">无图片</p>';
+    cgState = {
+      token, gid, urls, total: urls.length, index: 0,
+      images: new Array(urls.length).fill(null),
+      failed: new Array(urls.length).fill(false),
+      counted: new Array(urls.length).fill(false),
+      loaded: 0,
+    };
+    renderCgView();
+    // 一次性把全部图片加载出来；上下模式铺开显示，左右模式只显示当前一张
+    await loadCgOne(0);
+    let cursor = 1;
+    const workers = Array.from({ length: Math.min(3, urls.length - 1) }, async () => {
+      while (cursor < urls.length) {
+        const i = cursor++;
+        await loadCgOne(i);
+      }
+    });
+    await Promise.all(workers);
   } catch (e) {
-    $('galpicViewContent').innerHTML = '<p class="hint status error">加载失败：' + e.message + '</p>';
+    if (token !== cgViewToken) return;
+    cgState = null;
+    setProgress(0, '');
+    box.innerHTML = '<div class="cg-placeholder status error">加载失败：' + escapeHtml(e.message) + '</div>';
   }
 }
 
@@ -2428,7 +2697,7 @@ async function resolveIntroUrl(url) {
   if (/\/topics\/\d+/.test(url)) return url;
   const m = url.match(/\/subjects\/(\d+)/);
   if (!m) return url;
-  setProgress(15, '正在定位介绍页...');
+  setProgress(30, '正在定位介绍页...');
   try {
     const info = await fetchSubjectInfo(m[1]);
     if (info.topicUrl) return BASE_URL + info.topicUrl;
@@ -2438,13 +2707,15 @@ async function resolveIntroUrl(url) {
 
 // 收藏项：GG 按钮用可靠的 subjectId 解析准确游戏名后再搜索
 async function doGalpicSearchBySubject(subjectId) {
+  setProgress(10, '正在获取游戏名称...');
   showToast('加载中…', 0);
   try {
     const info = await fetchSubjectInfo(subjectId);
     hideToast();
     if (info.title) doGalpicSearch(info.title);
-    else showToast('无法获取游戏名称', 3000);
+    else { setProgress(0, ''); showToast('无法获取游戏名称', 3000); }
   } catch (e) {
+    setProgress(0, '');
     hideToast();
     showToast('获取游戏名称失败：' + e.message, 3000);
   }
@@ -2465,7 +2736,7 @@ async function doScrape(urlArg) {
   const url = (typeof urlArg === 'string' && urlArg.trim()) ? urlArg.trim() : '';
   if (!url) { showToast('无详情页', 3000); return; }
   showToast('加载中…', 0); // 常驻，直到成功跳转或失败
-  setProgress(20, '正在抓取介绍页...');
+  setProgress(10, '正在抓取介绍页...');
   try {
     const introUrl = await resolveIntroUrl(url);
     let html = await scrape2dfan(introUrl, getCookie());
@@ -2477,11 +2748,11 @@ async function doScrape(urlArg) {
     }
     if (noImageMode) {
       // 无图模式：不下载任何介绍页图片，直接移除 img 标签，避免 WebView 自行加载原链接
-      setProgress(60, '无图模式，跳过图片');
+      setProgress(75, '无图模式，跳过图片');
       html = stripImagesForNoImage(html);
     } else {
-      setProgress(60, '正在处理介绍页图片...');
-      html = await inlineImagesAsDataUri(html, getCookie(), (msg) => setProgress(60, msg));
+      setProgress(70, '正在处理介绍页图片...');
+      html = await inlineImagesAsDataUri(html, getCookie(), (msg) => setProgress(75, msg));
     }
     const titleMatch = html.match(/<a[^>]*>([^<]+)<\/a>/);
     const sid = extractSubjectIdFromUrl(url) || await resolveDetailSubjectId(introUrl);
@@ -2490,6 +2761,7 @@ async function doScrape(urlArg) {
     setProgress(0, '介绍页已加载');
   } catch (e) {
     hideToast();
+    setProgress(0, '');
     setStatus('抓取失败：' + e.message, 'error');
     showToast('无详情页', 3000);
   }
@@ -2598,6 +2870,8 @@ function wire() {
   };
   $('galpicListBackBtn').onclick = goBack;
   $('galpicViewBackBtn').onclick = goBack;
+  loadCgSwipeMode();
+  $('cgSwipeModeBtn').onclick = toggleCgSwipeMode;
   $('ggbSearchBackBtn').onclick = goBack;
   $('favoritesBackBtn').onclick = goBack;
   $('cookieManageBackBtn').onclick = goBack;
@@ -2633,8 +2907,10 @@ function wire() {
       copyTitleBySubject(btn.dataset.sid);
     } else if (btn.dataset.action === 'galpicView') {
       doGalpicView(btn.dataset.gid);
+    } else if (btn.dataset.action === 'galpicResource') {
+      doGalpicResource({ resourceUrl: btn.dataset.resourceUrl, title: btn.dataset.title });
     } else if (btn.dataset.action === 'copyGgbMagnet') {
-      copyGgbMagnet(btn.dataset.id);
+      copyGgbMagnet(btn.dataset.id, btn.dataset.host);
     }
   });
   setupBackButton();

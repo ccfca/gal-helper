@@ -35,6 +35,9 @@
   .actions button[data-action="copyBySubject"], .actions button[data-action="copyTitle"] { background:var(--btn-yellow); }
   .actions button[data-action="copyGgbMagnet"] { background:var(--btn-coral); }
   .galpic-row button[data-action="copyGgbMagnet"] { background:var(--btn-coral); }
+  .galpic-row button[data-action="galpicResource"] { background:var(--btn-yellow); }
+  .galpic-row button[data-action="galpicView"] { background:var(--btn-green); }
+  .galpic-row .row-btns { display:flex; flex:none; gap:6px; align-items:center; }
 
   input[type=text], select { width:100%; background:var(--paper); border:1.5px dashed var(--pencil); border-radius:4px; color:var(--fg); padding:10px 12px; font-size:14px; outline:none; font-family:inherit; }
   input[type=text]:focus, select:focus { border-color:var(--ink); border-style:solid; }
@@ -250,6 +253,7 @@
   .profile-card { background:var(--c-yellow); border:1.5px dashed var(--pencil); border-radius:5px; padding:12px; }
   .profile-top { display:flex; gap:11px; align-items:flex-start; }
   .profile-cover { width:66px; height:88px; object-fit:cover; border:1.5px solid var(--ink); border-radius:3px; flex:0 0 auto; }
+  .profile-cover-fallback { width:66px; height:88px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; border:1.5px dashed var(--pencil); border-radius:3px; background:var(--c-yellow); color:var(--muted); font-family:var(--hand); font-size:12px; text-align:center; line-height:1.5; }
   .profile-info { flex:1; min-width:0; }
   .profile-name { font-family:var(--hand); font-size:17px; font-weight:700; margin:0 0 5px; line-height:1.3; }
   .profile-score { font-family:var(--hand); font-size:14px; font-weight:700; margin-bottom:5px; }
@@ -297,6 +301,33 @@
   .post-detail-origin { display:block; margin:14px auto 4px; background:var(--btn-yellow); }
 
   /* 尊重系统「减少动态效果」设置 */
+  /* CG 图片查看：上下模式=全部图片铺开滚动；左右模式=单图左右切换 */
+  .cg-view-content { overflow:auto; padding:0 12px calc(18px + env(safe-area-inset-bottom)); }
+  .cg-view-content.cg-single { overflow:hidden; padding:0; display:flex; flex-direction:column; touch-action:none; user-select:none; -webkit-user-select:none; }
+  .cg-toolbar { position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 12px; margin:0 -12px 10px; background:var(--paper); border-bottom:1.5px dashed var(--pencil); font-family:var(--hand); }
+  .cg-single .cg-toolbar { flex:none; margin:0; }
+  .cg-counter { font-size:14px; font-weight:700; color:var(--ink); white-space:nowrap; }
+  .cg-load { font-size:11px; color:var(--muted); text-align:right; }
+  .cg-all-item { border:1.5px dashed var(--pencil); border-radius:5px; background:var(--paper); padding:6px; margin-bottom:10px; text-align:center; }
+  .cg-all-item:nth-child(2n) { background:var(--c-blue); }
+  .cg-all-item .cg-idx { font-family:var(--hand); font-size:11px; color:var(--muted); margin-bottom:4px; }
+  .cg-all-item img { max-width:100%; height:auto; display:block; margin:0 auto; border:1px solid var(--pencil); border-radius:2px; }
+  .cg-all-placeholder { min-height:110px; display:flex; align-items:center; justify-content:center; color:var(--muted); font-family:var(--hand); font-size:12px; }
+  .cg-stage { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; padding:10px; overflow:hidden; }
+  .cg-stage img { max-width:100%; max-height:100%; width:auto; height:auto; object-fit:contain; margin:0; border:1.5px dashed var(--pencil); border-radius:3px; }
+  .cg-stage.touch-drag img { transition:none; }
+  .cg-placeholder { text-align:center; color:var(--muted); font-family:var(--hand); font-size:13px; padding:14px; line-height:1.7; }
+  .cg-placeholder .spinner { width:30px; height:30px; border:3px dashed var(--danger); border-radius:64% 36% 58% 42% / 42% 58% 36% 64%; animation:spin 2.4s linear infinite; margin:0 auto 8px; }
+  .cg-hint { flex:none; text-align:center; padding:8px 14px calc(10px + env(safe-area-inset-bottom)); border-top:1.5px dashed var(--pencil); font-size:11px; color:var(--muted); font-family:var(--hand); }
+  .cg-nav-row { display:flex; justify-content:center; gap:10px; margin-top:6px; }
+  .cg-nav-row button { padding:3px 12px; font-size:12px; }
+
+  /* 顶部手绘进度条：位于页面 header 下方 */
+  .hprogress { position:fixed; left:0; right:0; z-index:95; display:none; pointer-events:none; background:var(--paper); border-bottom:2px dashed var(--pencil); }
+  .hprogress-track { height:7px; width:100%; overflow:hidden; }
+  .hprogress-fill { height:100%; width:0; border-right:2px solid var(--ink); background:repeating-linear-gradient(115deg, var(--btn-coral) 0 10px, var(--btn-yellow) 10px 18px, var(--btn-blue) 18px 26px); transition:width .22s var(--ease); }
+  .hprogress-label { display:inline-block; margin:1px 10px 2px; padding:0 8px; background:var(--c-yellow); color:var(--ink); border:1.5px solid var(--ink); border-radius:160px 10px 150px 10px / 10px 150px 10px 160px; font-family:var(--hand); font-size:10.5px; font-weight:700; line-height:16px; white-space:nowrap; max-width:calc(100vw - 20px); overflow:hidden; text-overflow:ellipsis; }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
   }
@@ -330,6 +361,12 @@
     </details>
     <div class="status" id="cookieStatus">未登录</div>
   </div>
+</div>
+
+<!-- 顶部手绘进度条：点击介绍 / CG / 下载等按钮时显示在 header 下方 -->
+<div id="progressBar" class="hprogress" style="display:none;">
+  <div class="hprogress-track"><div id="progressFill" class="hprogress-fill"></div></div>
+  <span id="progressText" class="hprogress-label"></span>
 </div>
 
 <div id="appScreen" style="display:none;">
@@ -573,13 +610,14 @@
   <div class="page-content" id="galpicListContent"></div>
 </div>
 
-<!-- galpic 图片查看 -->
+<!-- galpic CG 图片查看 -->
 <div id="galpicViewScreen" class="page-screen">
   <div class="page-header">
     <button class="page-back" id="galpicViewBackBtn">‹ 返回</button>
     <div class="page-title" id="galpicViewTitle">图片查看</div>
+    <button type="button" class="page-icon-btn" id="cgSwipeModeBtn">↕ 上下</button>
   </div>
-  <div class="page-content" id="galpicViewContent"></div>
+  <div class="page-content cg-view-content" id="galpicViewContent"></div>
 </div>
 
 <!-- 我的收藏 -->
