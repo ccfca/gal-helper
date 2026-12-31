@@ -150,8 +150,9 @@ function parseSubjectCards(html) {
     const thumbMatch = card.match(/<img[^>]*src="([^"]+)"[^>]*alt="[^"]*"[^>]*\/>/) ||
       card.match(/<img[^>]*alt="[^"]*"[^>]*src="([^"]+)"/);
     const thumbnail = thumbMatch ? thumbMatch[1] : '';
-    const brandMatch = card.match(/品牌:<\/span>[\s\S]*?<a[^>]*>([^<]+)<\/a>/);
-    const brand = brandMatch ? brandMatch[1].trim() : '';
+    const brandMatch = card.match(/品牌:<\/span>[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/);
+    const brandHref = brandMatch ? brandMatch[1] : '';
+    const brand = brandMatch ? brandMatch[2].trim() : '';
     const dateMatch = card.match(/发售日期:<\/span>[\s\S]*?<time[^>]*>\s*([^<]+)/);
     const releaseDate = dateMatch ? dateMatch[1].trim() : '';
     const hasIntro = card.includes('介绍:') && card.includes('href="/topics/');
@@ -160,7 +161,7 @@ function parseSubjectCards(html) {
     const hasDownloads = card.includes('下载:') && card.includes('subject-card-btn');
     const rankMatch = card.match(/subject-card-rank-badge-number">\s*(\d+)\s*</);
     const rank = rankMatch ? rankMatch[1] : '';
-    results.push({ subjectId, title, brand, releaseDate, thumbnail, topicUrl: introUrl, hasIntro, hasDownloads, rank });
+    results.push({ subjectId, title, brand, brandHref, releaseDate, thumbnail, topicUrl: introUrl, hasIntro, hasDownloads, rank });
   }
   return results;
 }
@@ -1644,6 +1645,10 @@ function renderGgbList(items, total, host) {
     meta.className = 'meta';
     const parts = [];
     if (it.size) parts.push('大小 ' + String(it.size).replace(/iB$/, 'B'));
+    if (it.update_date) {
+      const dt = new Date(Number(it.update_date));
+      if (!isNaN(dt.getTime())) parts.push(dt.toISOString().slice(0, 10));
+    }
     if (it.seeders != null) parts.push('S ' + it.seeders);
     if (it.leechers != null) parts.push('L ' + it.leechers);
     meta.textContent = parts.join(' · ');
@@ -1965,6 +1970,7 @@ function setupBackButton() {
     if (typeof hideCenterStatus === 'function') hideCenterStatus();
     const drawer = $('commentDrawer');
     if (drawer && drawer.style.display !== 'none') { closeCommentDrawer(); return true; }
+    if (isSourceDrawerOpen()) { closeSourceDrawer(); return true; }
     if (pageStack.length > 0) {
       goBack();
       return true;
@@ -2326,6 +2332,21 @@ function emptyHtml(title, hint) {
   return '<div class="empty-state"><div class="empty-doodle">?</div><div class="empty-title">' + title + '</div><div>' + hint + '</div></div>';
 }
 
+// 卡片 meta：社名在原版指向 /tags/... 品牌标签页，App 内点击复刻该跳转
+function renderBrandMeta(r) {
+  const parts = [];
+  if (r.brand) {
+    if (r.brandHref) {
+      parts.push('<button type="button" class="brand-link" data-brand-href="' + escapeHtml(r.brandHref)
+        + '" data-brand-name="' + escapeHtml(r.brand) + '">' + escapeHtml(r.brand) + '</button>');
+    } else {
+      parts.push(escapeHtml(r.brand));
+    }
+  }
+  if (r.releaseDate) parts.push(escapeHtml(r.releaseDate));
+  return '<div class="meta">' + parts.join(' · ') + '</div>';
+}
+
 // 本月新作结果渲染（与搜索结果的「介绍」按钮一致）
 function renderIncoming(items) {
   const box = $('incResults');
@@ -2338,7 +2359,7 @@ function renderIncoming(items) {
     div.className = 'result';
     const introUrl = r.topicUrl ? ('https://fan2d.top' + r.topicUrl) : ('https://fan2d.top/subjects/' + r.subjectId);
     let html = '<a href="https://fan2d.top/subjects/' + r.subjectId + '" data-subject-scrape="1" data-scrape-url="' + escapeHtml(introUrl) + '">' + (r.rank ? '[' + r.rank + '] ' : '') + r.title + '</a>';
-    html += '<div class="meta">' + [r.brand, r.releaseDate].filter(Boolean).join(' · ') + '</div>';
+    html += renderBrandMeta(r);
     if (showThumb && r.thumbnail) {
       html += '<img data-url="' + r.thumbnail + '" src=""' + (noImageMode ? ' style="display:none"' : '') + '>';
     }
@@ -2450,19 +2471,55 @@ function renderSearchHistory() {
   }
 }
 
-// 搜索来源切换：两个搜索框各有一个下拉，切换时互相同步并更新提示文案
+// 搜索来源切换：两个搜索框共用一个手账胶带抽屉，切换时互相同步并更新提示文案
+let currentSearchSource = '2dfan';
+let sourceDrawerHideTimer = null;
 function getSearchSource() {
-  const activeVisible = $('searchActive').style.display !== 'none';
-  return (activeVisible ? $('searchSourceTop') : $('searchSource')).value;
+  return currentSearchSource;
 }
 function setSearchSource(value) {
   const source = value === 'ggb' ? 'ggb' : '2dfan';
-  $('searchSource').value = source;
-  $('searchSourceTop').value = source;
+  currentSearchSource = source;
+  const name = source === 'ggb' ? 'ggb' : '2DFan';
+  document.querySelectorAll('[data-source-trigger] [data-source-label]').forEach(el => { el.textContent = name; });
+  document.querySelectorAll('[data-source-option]').forEach(el => { el.classList.toggle('active', el.dataset.src === source); });
   const placeholder = source === 'ggb' ? '搜索 ggb 资源名' : '搜索 2DFan 游戏名';
   $('searchKeyword').placeholder = placeholder;
   $('searchKeywordTop').placeholder = placeholder;
   updateSearchFilterUi();
+}
+function isSourceDrawerOpen() {
+  const drawer = $('sourceDrawer');
+  return !!drawer && drawer.style.display !== 'none';
+}
+function openSourceDrawer(anchor) {
+  const drawer = $('sourceDrawer');
+  const mask = $('sourceMask');
+  if (!drawer || !mask) return;
+  if (sourceDrawerHideTimer) { clearTimeout(sourceDrawerHideTimer); sourceDrawerHideTimer = null; }
+  document.querySelectorAll('[data-source-trigger]').forEach(b => b.setAttribute('aria-expanded', b === anchor ? 'true' : 'false'));
+  mask.style.display = '';
+  drawer.style.display = '';
+  const rect = anchor ? anchor.getBoundingClientRect() : { top: 100 };
+  const h = drawer.offsetHeight || 190;
+  drawer.style.top = Math.max(12, Math.min(window.innerHeight - h - 12, rect.top - 10)) + 'px';
+  void drawer.offsetWidth;
+  mask.classList.add('show');
+  drawer.classList.add('show');
+}
+function closeSourceDrawer() {
+  const drawer = $('sourceDrawer');
+  const mask = $('sourceMask');
+  if (!drawer || !mask || drawer.style.display === 'none') return;
+  drawer.classList.remove('show');
+  mask.classList.remove('show');
+  document.querySelectorAll('[data-source-trigger]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+  if (sourceDrawerHideTimer) clearTimeout(sourceDrawerHideTimer);
+  sourceDrawerHideTimer = setTimeout(() => {
+    drawer.style.display = 'none';
+    mask.style.display = 'none';
+    sourceDrawerHideTimer = null;
+  }, 240);
 }
 
 async function doSearch(page) {
@@ -2545,7 +2602,7 @@ function renderSubjectCardsBlock(box, items, useSubjectId) {
       ? ('https://fan2d.top/subjects/' + sid)
       : (r.topicUrl ? ('https://fan2d.top' + r.topicUrl) : ('https://fan2d.top/subjects/' + sid));
     let html = '<a href="https://fan2d.top/subjects/' + sid + '" data-subject-scrape="1" data-scrape-url="' + escapeHtml(introUrl) + '">' + (r.rank ? '[' + r.rank + '] ' : '') + r.title + '</a>';
-    html += '<div class="meta">' + [r.brand, r.releaseDate].filter(Boolean).join(' · ') + '</div>';
+    html += renderBrandMeta(r);
     if (r.thumbnail) html += '<img data-url="' + r.thumbnail + '" src=""' + (noImageMode ? ' style="display:none"' : '') + '>';
     html += '<div class="actions">';
     if (useSubjectId) {
@@ -2596,12 +2653,13 @@ function parseFavoriteItems(html) {
     const ctx = html.slice(Math.max(0, m.index - 2500), m.index + 2500);
     const thumbMatch = ctx.match(/<img[^>]*src="(https?:\/\/[^"]+)"/);
     const topicMatch = ctx.match(/href="\/topics\/(\d+)"/);
-    const brandMatch = ctx.match(/品牌:<\/span>[\s\S]{0,200}?<a[^>]*>([^<]+)<\/a>/);
+    const brandMatch = ctx.match(/品牌:<\/span>[\s\S]{0,200}?<a[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/);
     const dateMatch = ctx.match(/发售日期:<\/span>[\s\S]{0,300}?<time[^>]*>\s*([^<]+)/);
     seen.add(subjectId);
     results.push({
       subjectId, title,
-      brand: brandMatch ? brandMatch[1].trim() : '',
+      brand: brandMatch ? brandMatch[2].trim() : '',
+      brandHref: brandMatch ? brandMatch[1] : '',
       releaseDate: dateMatch ? dateMatch[1].trim() : '',
       thumbnail: thumbMatch ? thumbMatch[1] : '',
       topicUrl: topicMatch ? '/topics/' + topicMatch[1] : '',
@@ -2786,8 +2844,13 @@ function wire() {
   $('searchBtnTop').onclick = doSearch;
   $('searchKeyword').addEventListener('keydown', (e) => { if (e.key === 'Enter') doSearch(); });
   $('searchKeywordTop').addEventListener('keydown', (e) => { if (e.key === 'Enter') doSearch(); });
-  $('searchSource').onchange = (e) => setSearchSource(e.target.value);
-  $('searchSourceTop').onchange = (e) => setSearchSource(e.target.value);
+  document.querySelectorAll('[data-source-trigger]').forEach(btn => {
+    btn.onclick = () => isSourceDrawerOpen() ? closeSourceDrawer() : openSourceDrawer(btn);
+  });
+  $('sourceMask').onclick = closeSourceDrawer;
+  document.querySelectorAll('[data-source-option]').forEach(opt => {
+    opt.onclick = () => { setSearchSource(opt.dataset.src); closeSourceDrawer(); };
+  });
   setSearchSource('2dfan');
   loadSearchHistory();
   $('clearHistoryBtn').onclick = () => { searchHistory = []; saveSearchHistory(); renderSearchHistory(); };
@@ -2885,6 +2948,15 @@ function wire() {
     if (titleLink) {
       e.preventDefault();
       doScrape(titleLink.dataset.scrapeUrl || titleLink.getAttribute('href'));
+      return;
+    }
+    // 点击社名：复刻原版跳转到 /tags/... 品牌标签页，在 App 内展示该社作品
+    const brandBtn = e.target.closest('button[data-brand-href]');
+    if (brandBtn) {
+      e.preventDefault();
+      switchMainModule('incoming');
+      switchDiscover('tags');
+      doTagSubjects(brandBtn.dataset.brandHref, brandBtn.dataset.brandName, 1);
       return;
     }
     const btn = e.target.closest('button[data-action]');
